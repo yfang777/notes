@@ -1,0 +1,17 @@
+.post-body { font: 16px Times, "Times New Roman", serif; color: black; overflow-wrap: anywhere }
+.post-body h1 { font: bold 1.5em Times, "Times New Roman", serif; margin: 0 0 .83em }
+.post-body h2 { font-size: 1.17em; margin: 1em 0 }
+.post-body h3 { font-size: 1em; margin: 1.33em 0 }
+.post-body p { margin: 1em 0 }
+.post-body a { color: black; text-decoration: underline }
+.post-body ul { list-style-type: circle }
+.post-body li > p { margin: 0 }
+.post-body pre, .post-body code { background: #f6f6f6; font: .87em monospace; border-radius: 5px; padding: 3px 5px }
+.post-body pre { overflow: auto; padding: 13px }
+.post-body blockquote { border-left: 3px solid #ccc; margin-left: 0; padding-left: 1em }
+.post-body img { display: block; max-width: 100%; height: auto; margin: 1em auto }
+.post-body details { background: #f0f0f0 }
+.post-body summary { cursor: pointer }
+.post-body .katex { font-size: 1em; line-height: 1 }
+.post-body div.math { margin: 1em 0; text-align: center; overflow-x: auto }
+.post-body .katex-display { margin: 0; min-width: max-content }

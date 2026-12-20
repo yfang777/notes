@@ -7,16 +7,18 @@ import {
   createIcons, createElement, Plus, Search, FileUp,
   ChevronDown, Bold, Italic, Underline, Link2, List, ListOrdered,
   ListCollapse, Sigma, Ellipsis, Download, Trash2,
-  Pin, PinOff, FileText, Pencil, Pilcrow, Cloud,
+  Pin, PinOff, FileText, Pencil, Pilcrow, Cloud, Globe,
 } from 'lucide'
 import { formulas, editFormula, mathKey, previewDraft, pasteMath, rerenderMath } from './math.js'
 import { createSync } from './sync.js'
 import { connectGitHub, GitHubError } from './github.js'
+import { setupAccess, resetLogin } from './access.js'
+import { setupPublisher } from './publish.js'
 
 createIcons({ icons: {
   Plus, Search, FileUp, ChevronDown,
   Bold, Italic, Underline, Link2, List, ListOrdered, ListCollapse, Sigma,
-  Ellipsis, Download, Trash2, Pencil, Pilcrow, Cloud,
+  Ellipsis, Download, Trash2, Pencil, Pilcrow, Cloud, Globe,
 } })
 
 const $ = selector => document.querySelector(selector)
@@ -28,8 +30,6 @@ const prefix = 'notes:v1:'
 const key = id => prefix + id
 const noteName = note => note.title.trim() || 'Untitled'
 const local = ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)
-const preferCloud = 'notes:prefer-github'
-const tokenKey = 'notes:github-token'
 const localNotes = () => Object.keys(localStorage).filter(k => k.startsWith(prefix))
   .map(k => JSON.parse(localStorage.getItem(k)))
 const notes = []
@@ -85,9 +85,9 @@ function renderList() {
   }
 }
 
-function toggleBlock(label = [], body = []) {
+function toggleBlock(label = [], body = [], open = true) {
   return {
-    type: 'details', attrs: { open: true }, content: [
+    type: 'details', attrs: { open }, content: [
       { type: 'detailsSummary', content: label },
       { type: 'detailsContent', content: body.length ? body : [{ type: 'paragraph' }] },
     ],
@@ -247,7 +247,7 @@ nav.onkeydown = event => {
   else (event.target.previousElementSibling ?? search).focus()
 }
 document.addEventListener('keydown', event => {
-  if (!editor || $('#account').open) return
+  if (!editor || $('dialog[open]')) return
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
     event.preventDefault()
     if (!options.matches(':popover-open')) options.showPopover()
@@ -302,11 +302,10 @@ $('#link').onclick = () => {
 }
 
 const dialog = $('#account')
+setupPublisher(() => ({ id: current.id, title: current.title.trim(), doc: editor.getJSON() }))
 const info = $('#account-info')
 const warning = $('#save-error')
 const access = $('#access')
-const token = $('#token')
-const authError = $('#auth-error')
 let failure
 
 function errorText(error) {
@@ -334,12 +333,12 @@ function syncStatus({ pending, failed, storageError }) {
   warning.hidden = !failed && !storageError
   warning.textContent = storageError ? 'Draft storage full. Keep this tab open.'
     : pending ? 'Not synced. Keep this tab open. Check GitHub sync in …' : 'GitHub sync paused. Check …'
-  $('#logout').disabled = pending > 0
+  $('#forget-login').disabled = $('#logout').disabled = pending > 0
   if (dialog.open && sync) updateAccount()
 }
 
 function updateAccount() {
-  $('#logout').hidden = $('#refresh').hidden = !sync
+  $('#manage-login').hidden = $('#logout').hidden = $('#refresh').hidden = !sync
   access.hidden = !!sync && !failure
   info.textContent = failure ? errorText(failure)
     : sync ? 'Connected to yfang777/notes-data. Changes sync automatically.'
@@ -348,7 +347,7 @@ function updateAccount() {
 
 function showAccount() {
   $('#credentials').append(access)
-  authError.hidden = true
+  resetLogin()
   updateAccount()
   const existing = new Map(notes.map(note => [note.id, note]))
   const available = sync && local ? localNotes().filter(note => {
@@ -392,17 +391,14 @@ function showAccount() {
 
 $('#cloud').onclick = showAccount
 $('#close').onclick = () => dialog.close()
-dialog.onclose = () => { token.value = '' }
-$('#retry').onclick = () => location.reload()
 $('#refresh').onclick = () => sync.sync(true)
 $('#local').onclick = () => {
-  sessionStorage.removeItem(tokenKey)
-  localStorage.removeItem(preferCloud)
-  location.reload()
+  access.reset()
+  notes.push(...localNotes())
+  showNotes()
 }
 $('#logout').onclick = () => {
   if (sync.dirty()) return
-  sessionStorage.removeItem(tokenKey)
   location.reload()
 }
 
@@ -412,11 +408,11 @@ function showNotes() {
   openNote(notes.find(note => note.id === localStorage.getItem(lastKey)) ?? notes[0] ?? blankNote())
 }
 
-async function connect(value) {
+async function connect(value, verified) {
   const github = await connectGitHub(value)
   if (sync) {
     if (github.account !== remote.account) throw new GitHubError('This is a different repository.')
-    sessionStorage.setItem(tokenKey, value)
+    verified()
     Object.assign(remote, github)
     await sync.sync(true)
     return
@@ -429,12 +425,11 @@ async function connect(value) {
     else initial.push(args)
   }, syncStatus)
   await next.load()
-  sessionStorage.setItem(tokenKey, value)
+  verified()
   remote = github
   sync = next
   if (dialog.open) dialog.close()
   lastKey = 'notes:last:' + github.account
-  if (local) localStorage.setItem(preferCloud, '1')
   current = null
   notes.length = 0
   for (const args of initial.splice(0)) applyRemote(...args)
@@ -453,33 +448,23 @@ async function connect(value) {
   })
 }
 
-async function login(value) {
-  authError.hidden = true
-  token.value = ''
-  token.disabled = $('#connect').disabled = $('#local').disabled = $('#close').disabled = true
-  $('#connect').textContent = 'Connecting…'
-  try {
-    await connect(value)
-  } catch (error) {
-    authError.textContent = errorText(error)
-    authError.hidden = false
-    $('#retry').hidden = dialog.open || !sessionStorage.getItem(tokenKey)
-  } finally {
-    token.disabled = $('#connect').disabled = $('#local').disabled = $('#close').disabled = false
-    $('#connect').textContent = 'Connect to GitHub'
-  }
-}
-
-dialog.oncancel = event => { if (token.disabled) event.preventDefault() }
-access.onsubmit = event => {
-  event.preventDefault()
-  login(token.value.trim())
+// Apply a formatting-only import to the existing document, retaining local edits.
+function foldListUnder(doc, heading) {
+  const blocks = doc.content
+  const index = blocks.findIndex(block => block.type === 'heading' &&
+    block.content?.map(part => part.text).join('') === heading)
+  if (index < 0 || blocks[index + 1]?.type !== 'bulletList') return
+  const items = blocks[index + 1].content
+  if (!items?.every(item => item.content?.[0]?.type === 'paragraph' && item.content.length > 1)) return
+  const toggles = items.map(({ content: [question, ...answer] }) =>
+    toggleBlock(question.content, answer, false))
+  blocks.splice(index + 1, 1, ...toggles)
 }
 
 // Stage local imports once, without using the GitHub write queue. Deletions stay deleted.
 if (import.meta.env.DEV && local) {
   const imports = import.meta.glob('./.local-imports/*.json', { eager: true, import: 'default' })
-  for (const { replaceAt, ...note } of Object.values(imports)) {
+  for (const { replaceAt, foldList, ...note } of Object.values(imports)) {
     const marker = 'notes:imported:' + note.id
     const backup = 'notes:backup:' + note.id
     const target = key(note.id)
@@ -489,7 +474,14 @@ if (import.meta.env.DEV && local) {
       if (revision > previous) {
         const original = localStorage.getItem(target)
         if (original && previous) localStorage.setItem(marker + ':before:' + revision, original)
-        if (!original || previous) localStorage.setItem(target, JSON.stringify(note))
+        let imported = note
+        if (original && previous && foldList?.fromRevision === previous) {
+          imported = JSON.parse(original)
+          if (imported.doc) foldListUnder(imported.doc, foldList.heading)
+          else imported.markdown = note.markdown
+          imported.importRevision = revision
+        }
+        if (!original || previous) localStorage.setItem(target, JSON.stringify(imported))
         localStorage.setItem('notes:last', note.id)
         localStorage.setItem(marker, String(revision))
       }
@@ -506,13 +498,7 @@ if (import.meta.env.DEV && local) {
   }
 }
 
-const savedToken = sessionStorage.getItem(tokenKey)
-if (local && !savedToken && !localStorage.getItem(preferCloud)) {
-  notes.push(...localNotes())
-  showNotes()
-} else {
-  $('#gate').hidden = false
-  $('#local').hidden = !local
-  $('#message').textContent = 'Private notebook · yfang777/notes-data'
-  if (savedToken) login(savedToken)
-}
+$('#gate').hidden = false
+$('#local').hidden = !local
+$('#message').textContent = 'Private notebook · yfang777'
+setupAccess(connect)

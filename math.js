@@ -4,14 +4,7 @@ import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { InlineMath, BlockMath } from '@tiptap/extension-mathematics'
 import 'katex/dist/katex.min.css'
 import katex from 'katex'
-
-const macros = { '\\supp': '\\mathrm{Supp}' }
-for (const name of 'rdeg ndeg AND OR PARITY nrk rrk srr rk PostR PostQ TIME NTIME SPACE NSPACE'.split(' ')) {
-  macros['\\' + name] = '\\mathrm{' + name + '}'
-}
-for (const letter of 'APRCNFQ') {
-  macros['\\' + letter + letter] = '\\mathbb{' + letter + '}'
-}
+import { macros } from './macros.js'
 
 const source = new PluginKey('formulaSource')
 const draft = document.querySelector('#draft')

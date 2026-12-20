@@ -13,22 +13,23 @@
   <section id="gate" hidden>
     <h1>Notes</h1>
     <p id="message" role="status"></p>
-    <form id="access" autocomplete="off">
-      <label for="token">GitHub fine-grained token</label>
-      <input id="token" type="password" placeholder="github_pat_…" autocomplete="off" spellcheck="false" required>
-      <button id="connect" class="primary">Connect to GitHub</button>
+    <form id="access" method="dialog">
+      <input type="text" value="yfang777" autocomplete="username" hidden readonly>
+      <div id="setup" hidden>
+        <label for="token">GitHub token · <a href="https://github.com/settings/personal-access-tokens/new?name=Notes&amp;target_name=yfang777&amp;contents=write" target="_blank" rel="noopener noreferrer">Create on GitHub ↗</a></label>
+        <input id="token" type="password" placeholder="github_pat_…" autocomplete="off" spellcheck="false">
+        <small>For setup only. Select just <strong>notes-data</strong> and allow Contents read and write access.</small>
+      </div>
+      <label for="password" id="password-label">Notes password</label>
+      <input id="password" type="password" autocomplete="current-password" required>
+      <small id="password-info" hidden>Use a unique password. Only the encrypted token is saved in this browser.</small>
+      <button id="connect" class="primary">Unlock</button>
       <p id="auth-error" role="alert" hidden></p>
-      <details>
-        <summary>First time setup</summary>
-        <ol>
-          <li><a href="https://github.com/new?owner=yfang777&amp;name=notes-data&amp;visibility=private" target="_blank" rel="noopener noreferrer">Create notes-data</a> under yfang777. Choose <strong>Private</strong> and add a README.</li>
-          <li><a href="https://github.com/settings/personal-access-tokens/new?name=Notes&amp;target_name=yfang777&amp;contents=write" target="_blank" rel="noopener noreferrer">Create a token</a>. Select only <strong>notes-data</strong> and grant Contents read and write access.</li>
-          <li>Paste the token above. It stays in this tab until you disconnect or close it.</li>
-        </ol>
-      </details>
+      <button type="button" id="import-login">Import login file</button>
+      <input type="file" id="login-file" hidden>
+      <button type="button" id="change-login" hidden>Set up again</button>
     </form>
     <button id="local" hidden>Open local notes</button>
-    <button id="retry" hidden>Try again</button>
   </section>
   <main hidden>
     <div id="tools">
@@ -73,6 +74,7 @@
       <button id="import"><i data-lucide="file-up"></i>Import Markdown</button>
       <input type="file" id="file" accept=".md,.markdown,.txt" hidden>
       <button id="export"><i data-lucide="download"></i>Export Markdown</button>
+      <button id="publish"><i data-lucide="globe"></i>Publish to Blog</button>
       <button id="delete"><i data-lucide="trash-2"></i>Delete note</button>
       <hr>
       <button id="cloud"><i data-lucide="cloud"></i><span id="sync-status">GitHub sync</span></button>
@@ -88,15 +90,39 @@
     <h2 id="account-title">GitHub sync</h2>
     <p id="account-info"></p>
     <div id="credentials"></div>
+    <details id="manage-login" hidden>
+      <summary>Password &amp; devices</summary>
+      <p>Import this encrypted file on another computer and unlock it with your Notes password. Keep it private.</p>
+      <button id="export-login">Download login file</button>
+      <button id="forget-login">Forget this browser</button>
+    </details>
     <fieldset id="migration" hidden>
       <legend>Copy local notes to GitHub</legend>
       <div id="choices"></div>
       <button id="upload" class="primary">Copy selected notes</button>
     </fieldset>
     <div class="actions">
-      <button id="logout" hidden>Disconnect</button>
+      <button id="logout" hidden>Lock</button>
       <button id="refresh" hidden>Sync now</button>
       <button id="close">Close</button>
+    </div>
+  </dialog>
+  <dialog id="publish-dialog" aria-labelledby="publish-title">
+    <h2 id="publish-title" tabindex="-1" autofocus>Publish to Blog</h2>
+    <div id="post-preview" class="post-body" aria-label="Article preview" tabindex="0"></div>
+    <fieldset id="post-settings" hidden>
+      <label class="post-url">yfang.info/blog/<input id="post-slug" aria-label="Article URL name" maxlength="90" spellcheck="false" autocomplete="off">.html</label>
+      <input id="post-description" aria-label="Blog description" placeholder="Blog description (optional)">
+      <label for="post-token">Website token · <a target="_blank" rel="noopener noreferrer" href="https://github.com/settings/personal-access-tokens/new?name=Publish+to+Blog&amp;target_name=yfang777&amp;contents=write">Create on GitHub ↗</a></label>
+      <input type="password" id="post-token" placeholder="github_pat_…" autocomplete="off" spellcheck="false">
+      <small>Grant Contents read and write access only to yfang777/yfang777. Notes won’t save this token.</small>
+    </fieldset>
+    <p id="post-status" role="status"></p>
+    <div class="actions">
+      <button id="post-close">Cancel</button>
+      <button id="post-retry" hidden>Reload preview</button>
+      <a id="post-link" target="_blank" rel="noopener noreferrer" hidden>View post ↗</a>
+      <button id="post-confirm" class="primary" disabled>Publish</button>
     </div>
   </dialog>
   <div id="draft" hidden></div>

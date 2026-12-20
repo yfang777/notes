@@ -41,7 +41,7 @@ button:hover, .format:hover { background: #0000000e }
 button:disabled { opacity: .35; cursor: default; background: none }
 button[aria-pressed=true] { background: var(--pale); color: var(--accent) }
 button:focus-visible, select:focus-visible { outline: 2px solid var(--accent) }
-svg { width: 18px; height: 18px; stroke-width: 1.8; flex: none }
+button svg, label svg { width: 18px; height: 18px; stroke-width: 1.8; flex: none }
 .icon, #toolbar button { width: 33px; height: 33px; flex: none; justify-content: center; padding: 0 }
 
 main { position: relative; min-width: 0; flex: 1; display: flex; flex-direction: column }
@@ -110,16 +110,17 @@ nav button[aria-current] { color: #111; background: var(--pale); font-weight: 56
 dialog { width: min(370px, 90vw); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; padding: 22px }
 dialog::backdrop { background: #0002 }
 dialog h2 { margin: 0; font-size: 17px }
-dialog p, #message { font-size: 14px; line-height: 1.5; color: var(--muted) }
+#account p, #message { font-size: 14px; line-height: 1.5; color: var(--muted) }
 #access { text-align: left; font-size: 13.5px; line-height: 1.5; margin: 18px 0 6px }
 #access a { color: inherit }
-#token { display: block; width: 100%; margin: 6px 0 10px; padding: 9px 10px; border-radius: 7px; border: 1px solid var(--line); font-size: 16px }
-#token:focus { outline: 1px solid #777 }
+#access input[type=password] { display: block; width: 100%; margin: 6px 0 10px; padding: 9px 10px; border-radius: 7px; border: 1px solid var(--line); font-size: 16px }
+#access input:focus { outline: 1px solid #777 }
 #connect { width: 100%; justify-content: center }
 #auth-error { color: var(--ink); font-size: 13px }
-#access summary { margin-top: 15px; cursor: pointer; color: var(--muted) }
-#access ol { padding-left: 19px; margin: 8px 0 0 }
-#access li { padding: 3px 0 }
+#access small { display: block; color: var(--muted); font-size: 12.5px; margin: -2px 0 15px }
+#access button[type=button] { margin: 4px auto; color: var(--muted); font-weight: 400 }
+#manage-login summary { cursor: pointer; color: var(--muted); font-size: 13px }
+#manage-login button { padding-left: 0 }
 .actions { display: flex; justify-content: space-between; margin-top: 16px }
 #close { margin-left: auto }
 .primary { background: var(--ink); color: white; padding: 0 14px }
@@ -128,6 +129,37 @@ dialog p, #message { font-size: 14px; line-height: 1.5; color: var(--muted) }
 #migration { border: 0; padding: 0; margin: 18px 0; min-width: 0 }
 #choices { max-height: 35dvh; overflow: auto; margin: 10px 0 }
 #choices label { display: flex; align-items: center; gap: 8px; padding: 5px 0; overflow-wrap: anywhere }
+
+#publish-dialog { width: min(740px, 94vw); max-height: 94dvh; overflow-y: auto }
+#publish-dialog a { color: inherit; text-underline-offset: 2px }
+#publish-title { outline: none }
+#post-preview {
+  max-height: 37dvh;
+  margin: 16px 0;
+  padding: 18px 4px;
+  overflow: auto;
+  border-block: 1px solid var(--line);
+}
+#post-settings { border: 0; margin: 0; padding: 0; min-width: 0; font-size: 13px }
+#publish-dialog .actions { flex-wrap: wrap }
+#post-settings > input, .post-url {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 9px 10px;
+  margin: 6px 0 10px;
+  font-size: 14px;
+}
+.post-url { color: var(--muted) }
+#post-slug { field-sizing: content; min-width: 2ch; color: var(--ink); outline: none }
+.post-url:focus-within, #post-settings > input:focus { outline: 1px solid #777 }
+#post-settings small, #post-status { display: block; font-size: 12.5px; line-height: 1.4; color: var(--muted) }
+#post-status { color: var(--ink); margin: 14px 0 0 }
+#post-link { align-self: center }
+#post-retry { margin-left: auto }
+#post-preview a { cursor: default }
 
 #scroll { overflow: auto; flex: 1; background: white }
 article {

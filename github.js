@@ -1,4 +1,4 @@
-const owner = 77881709 // yfang777
+export const owner = 77881709 // yfang777
 const repository = 'yfang777/notes-data'
 const root = '/repos/' + repository
 const notePath = /^notes\/([\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12})\.json$/
@@ -15,20 +15,15 @@ function encode(value) {
   return btoa(binary)
 }
 
-export async function connectGitHub(token, request = fetch) {
-  if (!/^github_pat_[A-Za-z0-9_]+$/.test(token)) {
-    throw new GitHubError('Use a fine-grained GitHub token for notes-data.')
-  }
-  let nextWrite = 0
+export function githubApi(token, request = fetch) {
   let retryAt = 0
-
-  async function api(path, payload) {
+  return async function api(path, payload, method = payload ? 'PUT' : 'GET') {
     if (Date.now() < retryAt) throw new GitHubError('GitHub rate limit reached. Try again later.')
     const result = await request('https://api.github.com' + path, {
-      method: payload ? 'PUT' : 'GET',
+      method,
       headers: {
         Accept: 'application/vnd.github+json',
-        Authorization: 'Bearer ' + token,
+        ...(token && { Authorization: 'Bearer ' + token }),
         'X-GitHub-Api-Version': '2026-03-10',
         ...(payload && { 'Content-Type': 'application/json' }),
       },
@@ -47,11 +42,18 @@ export async function connectGitHub(token, request = fetch) {
     const message = {
       401: 'Token invalid or expired. Connect with a new token.',
       403: 'Access denied. Check Contents read and write permissions.',
-      404: 'Cannot access yfang777/notes-data. Check the repository and token access.',
-    }[status] || 'GitHub could not sync this notebook. Try again.'
+      404: 'Cannot access the repository or file. Check the token permissions.',
+    }[status] || 'GitHub could not complete the request. Try again.'
     throw Object.assign(new GitHubError(message), { status })
   }
+}
 
+export async function connectGitHub(token, request = fetch) {
+  if (!/^github_pat_[A-Za-z0-9_]+$/.test(token)) {
+    throw new GitHubError('Use a fine-grained GitHub token for notes-data.')
+  }
+  const api = githubApi(token, request)
+  let nextWrite = 0
   if ((await api('/user')).id !== owner) {
     throw new GitHubError('This notebook requires a token from yfang777.')
   }
