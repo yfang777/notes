@@ -11,6 +11,19 @@
 - 如果旧浏览器保留了草稿，可以在「… → Synced → Import browser drafts」勾选导入。导入会创建新副本，保留原件和云端已有版本。
 - 旧版登录文件和 GitHub 令牌不再用于登录。若不再使用旧令牌，可以在 [GitHub](https://github.com/settings/personal-access-tokens) 撤销它。
 
+## 公式和换行
+
+- 正文里按 Enter 开始新段落，按 Shift+Enter 在段落内换行。行内公式用 `$x$`。
+- 在空段落输入 `$$` 开始独立公式。按 Enter 或 Shift+Enter 换行，输入结尾的 `$$` 即可渲染。也可以直接输入 `$$$$`，光标会停在中间。
+- 点公式可重新编辑。按 Esc 或 ⌘+Enter 渲染并退出，按 ⌘+Shift+Enter 重新渲染整篇笔记。在 Windows 和 Linux 上用 Ctrl 代替 ⌘。
+
+例如，下面两行会在等号处对齐。重新编辑或导出 Markdown 时保留原始 LaTeX。已有的 `aligned`、`cases` 和 `matrix` 等环境按原格式渲染。
+
+```latex
+$$f(x) = (x+1)^2
+= x^2 + 2x + 1$$
+```
+
 ## 数据和备份
 
 编辑器由 GitHub Pages 托管。Notes sync 服务在服务器上检查密码，并把当前笔记和历史版本保存到 Cloudflare R2。编辑器只获得笔记会话，无法借此访问 GitHub 账号。单次保存请求上限为 4 MiB。

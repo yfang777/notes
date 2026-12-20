@@ -9,7 +9,8 @@ import {
   ListCollapse, Sigma, Ellipsis, Download, Trash2,
   Pin, PinOff, FileText, Pencil, Pilcrow, Cloud, Globe,
 } from 'lucide'
-import { formulas, editFormula, mathKey, previewDraft, pasteMath, rerenderMath } from './math.js'
+import 'katex/dist/katex.min.css'
+import { formulas, editFormula, mathKey, mathInput, previewDraft, pasteMath, rerenderMath } from './math.js'
 import { createSync } from './sync.js'
 import { setupAccess, NotesError } from './access.js'
 import { setupPublisher } from './publish.js'
@@ -25,6 +26,8 @@ const title = $('#title')
 const search = $('#search')
 const nav = $('nav')
 const options = $('#options')
+const draft = $('#draft')
+document.addEventListener('scroll', () => { draft.hidden = true }, true)
 const noteName = note => note.title.trim() || 'Untitled'
 const notes = []
 const lastKey = 'notes:last:shared:v1'
@@ -106,7 +109,7 @@ const Proof = Details.extend({
 }).configure({ persist: true, openWithoutDelay: true })
 
 function updateToolbar() {
-  previewDraft(editor)
+  previewDraft(editor, draft)
   for (const id of ['bold', 'italic', 'underline', 'link', 'bulletList', 'orderedList']) {
     $('#' + id).setAttribute('aria-pressed', editor.isActive(id))
   }
@@ -131,8 +134,9 @@ function openNote(note) {
     contentType: note.doc ? 'json' : 'markdown',
     editorProps: {
       attributes: { 'aria-label': 'Note body', role: 'textbox', 'aria-multiline': 'true' },
+      handleTextInput: mathInput,
       handleKeyDown(view, event) {
-        if (!view.editable) return false
+        if (!view.editable || event.isComposing) return false
         if (!(event.metaKey || event.ctrlKey) || event.key !== 'Enter') return mathKey(editor, event)
         rerenderMath(editor, event.shiftKey)
         return true

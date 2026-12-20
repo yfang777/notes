@@ -1,4 +1,5 @@
 import katex from 'katex'
+import { displayLatex } from './latex.js'
 import { macros } from './macros.js'
 import { slugify } from './blog.js'
 
@@ -56,7 +57,7 @@ export function renderArticle({ title, id, doc }) {
     if (type === 'text') html = escape(node.text)
     else if (type === 'inlineMath' || type === 'blockMath') {
       const displayMode = type === 'blockMath'
-      const math = katex.renderToString(attrs.latex, {
+      const math = katex.renderToString(displayMode ? displayLatex(attrs.latex) : attrs.latex, {
         displayMode, macros: { ...macros }, throwOnError: false, errorColor: '#555555', trust: false,
       })
       html = displayMode ? '<div class="math">' + math + '</div>' : math
