@@ -4,6 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://yuan-notes-sync.aromaticvanilla256.chatgpt.site https://api.github.com ws://localhost:5173 ws://127.0.0.1:5173; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; font-src 'self' data:; base-uri 'none'; object-src 'none'; form-action 'none'">
   <title>Notes</title>
   <link rel="icon" href="./book.svg">
   <link rel="stylesheet" href="./style.css">
@@ -12,24 +14,14 @@
 <body>
   <section id="gate" hidden>
     <h1>Notes</h1>
-    <p id="message" role="status"></p>
     <form id="access" method="dialog">
       <input type="text" value="yfang777" autocomplete="username" hidden readonly>
-      <div id="setup" hidden>
-        <label for="token">GitHub token · <a href="https://github.com/settings/personal-access-tokens/new?name=Notes&amp;target_name=yfang777&amp;contents=write" target="_blank" rel="noopener noreferrer">Create on GitHub ↗</a></label>
-        <input id="token" type="password" placeholder="github_pat_…" autocomplete="off" spellcheck="false">
-        <small>For setup only. Select just <strong>notes-data</strong> and allow Contents read and write access.</small>
-      </div>
-      <label for="password" id="password-label">Notes password</label>
+      <label for="password">Notes password</label>
       <input id="password" type="password" autocomplete="current-password" required>
-      <small id="password-info" hidden>Use a unique password. Only the encrypted token is saved in this browser.</small>
+      <label class="remember"><input id="remember" type="checkbox" autocomplete="off">Keep me signed in on this browser</label>
       <button id="connect" class="primary">Unlock</button>
       <p id="auth-error" role="alert" hidden></p>
-      <button type="button" id="import-login">Import login file</button>
-      <input type="file" id="login-file" hidden>
-      <button type="button" id="change-login" hidden>Set up again</button>
     </form>
-    <button id="local" hidden>Open local notes</button>
   </section>
   <main hidden>
     <div id="tools">
@@ -77,7 +69,7 @@
       <button id="publish"><i data-lucide="globe"></i>Publish to Blog</button>
       <button id="delete"><i data-lucide="trash-2"></i>Delete note</button>
       <hr>
-      <button id="cloud"><i data-lucide="cloud"></i><span id="sync-status">GitHub sync</span></button>
+      <button id="cloud"><i data-lucide="cloud"></i><span id="sync-status">Sync</span></button>
     </div>
     <div id="scroll">
       <article>
@@ -87,23 +79,18 @@
     </div>
   </main>
   <dialog id="account" aria-labelledby="account-title">
-    <h2 id="account-title">GitHub sync</h2>
+    <h2 id="account-title">Notes sync</h2>
     <p id="account-info"></p>
     <div id="credentials"></div>
-    <details id="manage-login" hidden>
-      <summary>Password &amp; devices</summary>
-      <p>Import this encrypted file on another computer and unlock it with your Notes password. Keep it private.</p>
-      <button id="export-login">Download login file</button>
-      <button id="forget-login">Forget this browser</button>
-    </details>
-    <fieldset id="migration" hidden>
-      <legend>Copy local notes to GitHub</legend>
+    <details id="migration" hidden>
+      <summary>Import browser drafts</summary>
+      <p>Selected drafts will be added as new notes. Existing notes will stay unchanged.</p>
       <div id="choices"></div>
-      <button id="upload" class="primary">Copy selected notes</button>
-    </fieldset>
+      <button id="upload" class="primary">Import selected</button>
+    </details>
     <div class="actions">
-      <button id="logout" hidden>Lock</button>
-      <button id="refresh" hidden>Sync now</button>
+      <button id="logout">Lock</button>
+      <button id="refresh">Sync now</button>
       <button id="close">Close</button>
     </div>
   </dialog>

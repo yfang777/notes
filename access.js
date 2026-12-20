@@ -1,120 +1,102 @@
-import { parseLogin, seal, unlock } from './vault.js'
-import { GitHubError } from './github.js'
+const origin = 'https://yuan-notes-sync.aromaticvanilla256.chatgpt.site'
+const sessionKey = 'notes:session:v1'
 
-const $ = id => document.getElementById(id)
-const loginKey = 'notes:login:v1'
-const form = $('access')
-const token = $('token')
-const password = $('password')
-const submit = $('connect')
-const change = $('change-login')
-const load = $('import-login')
-const file = $('login-file')
-const error = $('auth-error')
-let selected, saveOnSuccess
-
-export function resetLogin() {
-  show(localStorage.getItem(loginKey))
+export class NotesError extends Error {
+  constructor(status) {
+    super({
+      401: 'Please unlock Notes again.',
+      400: 'This note could not be saved. Export a copy before closing.',
+      413: 'This note is too large. Export a copy before closing.',
+      429: 'Too many requests. Please try again later.',
+    }[status] || 'Cannot reach Notes. Check your connection and try again.')
+    this.status = status
+  }
 }
 
-function show(value, imported = false) {
-  selected = value
-  saveOnSuccess = !value || imported
-  form.reset()
-  error.hidden = true
-  $('setup').hidden = $('password-info').hidden = !!value
-  token.disabled = !!value
-  token.required = !value
-  password.autocomplete = value ? 'current-password' : 'new-password'
-  password.placeholder = value ? '' : 'At least 12 characters'
-  password.minLength = value ? 1 : 12
-  $('password-label').textContent = value ? 'Notes password' : 'Create a Notes password'
-  submit.textContent = imported ? 'Unlock and save login' : value ? 'Unlock' : 'Set up and open Notes'
-  load.hidden = !!value
-  change.hidden = !value && !localStorage.getItem(loginKey)
-  change.textContent = value && !imported ? 'Set up again' : 'Back'
-  change.onclick = value && !imported ? () => show(null) : resetLogin
-  if (!form.hidden) (value ? password : token).focus()
+async function request(route, body, session, send = fetch) {
+  const response = await send(origin + route, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(session && { Authorization: 'Bearer ' + session }),
+    },
+    body: JSON.stringify(body),
+    credentials: 'omit', cache: 'no-store', redirect: 'error',
+    signal: AbortSignal.timeout(30000),
+  })
+  if (!response.ok) throw new NotesError(response.status)
+  return response.json()
 }
 
-function report(message) {
-  error.textContent = message
-  error.hidden = false
+export function notebook(session, send = fetch) {
+  return {
+    account: 'shared:v1',
+    async read(versions) {
+      const { rows } = await request('/changes', { known: Object.fromEntries(versions) }, session, send)
+      return rows
+    },
+    write: ({ id, change, base, body }) => request('/save', { id, change, base, body }, session, send),
+    logout: () => request('/logout', {}, session, send),
+  }
 }
 
 export function setupAccess(connect) {
-  // Remove plaintext session credentials from previous versions.
-  sessionStorage.removeItem('notes:github-token')
-  load.onclick = () => file.click()
-  file.onchange = async () => {
-    const chosen = file.files[0]
-    file.value = ''
-    if (!chosen) return
-    try {
-      if (chosen.size > 1024) throw new Error()
-      const value = (await chosen.text()).trim()
-      parseLogin(value)
-      show(value, true)
-    } catch {
-      report('Choose a login file downloaded from Notes.')
-    }
-  }
+  const form = document.getElementById('access')
+  const input = document.getElementById('password')
+  const submit = document.getElementById('connect')
+  const remember = document.getElementById('remember')
+  const error = document.getElementById('auth-error')
+  const account = document.getElementById('account')
+  let current
 
-  form.onsubmit = async event => {
-    event.preventDefault()
+  async function login(saved) {
     if (submit.disabled) return
     error.hidden = true
-    const label = submit.textContent
-    const controls = [password, load, change, submit, $('local'), $('close')]
-    for (const el of controls) el.disabled = true
-    token.disabled = true
-    submit.textContent = 'Connecting…'
+    submit.disabled = input.disabled = remember.disabled = true
+    submit.textContent = 'Opening…'
     try {
-      let value = selected
-      let credential = token.value.trim()
-      try {
-        if (value) credential = await unlock(value, password.value)
-        else value = await seal(credential, password.value)
-      } catch (err) {
-        report(err.message)
-        return
-      } finally {
-        password.value = ''
-      }
-      // A bad password, invalid token or failed import must leave the old login intact.
-      await connect(credential, () => {
-        try {
-          if (saveOnSuccess) localStorage.setItem(loginKey, value)
-        } catch {
-          throw new GitHubError('Cannot save the encrypted login. Check browser storage.')
-        }
-      })
-      token.value = ''
+      const attempt = saved || request('/login', { password: input.value, remember: remember.checked })
+      input.value = ''
+      const { session, expires } = await attempt
+      const client = notebook(session)
+      await connect(client)
+      current = client
+      if (remember.checked) localStorage.setItem(sessionKey, JSON.stringify({ session, expires }))
+      else localStorage.removeItem(sessionKey)
     } catch (err) {
-      report(err instanceof GitHubError ? err.message : 'Cannot reach GitHub. Check your connection and try again.')
+      if (err.status === 401) localStorage.removeItem(sessionKey)
+      error.textContent = err.status === 401 && !saved ? 'Incorrect password.'
+        : err instanceof NotesError ? err.message : 'Cannot reach Notes. Check your connection and try again.'
+      error.hidden = false
     } finally {
-      for (const el of controls) el.disabled = false
-      token.disabled = !!selected
-      submit.textContent = label
-      if (!error.hidden) password.focus()
+      submit.disabled = input.disabled = remember.disabled = false
+      submit.textContent = 'Unlock'
+      if (!error.hidden) input.focus()
     }
   }
 
-  $('account').oncancel = event => { if (submit.disabled) event.preventDefault() }
-  $('account').onclose = () => form.reset()
-  $('export-login').onclick = () => {
-    const value = localStorage.getItem(loginKey)
-    if (!value) return
-    const link = document.createElement('a')
-    link.href = URL.createObjectURL(new Blob([value], { type: 'application/octet-stream' }))
-    link.download = 'notes-login.key'
-    link.click()
-    setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+  form.onsubmit = event => {
+    event.preventDefault()
+    login()
   }
-  $('forget-login').onclick = () => {
-    if ($('logout').disabled || !confirm('Remove the saved login from this browser and lock Notes? Your notes will stay on GitHub.')) return
-    localStorage.removeItem(loginKey)
+  account.onclose = () => { input.value = '' }
+  document.getElementById('logout').onclick = async event => {
+    if (event.target.disabled) return
+    event.target.disabled = true
+    localStorage.removeItem(sessionKey)
+    try { await current.logout() } catch { /* Locally locked even if the service is offline. */ }
     location.reload()
   }
-  resetLogin()
+
+  // Older browser-only logins are never submitted to the shared service.
+  sessionStorage.removeItem('notes:github-token')
+  let saved
+  try { saved = JSON.parse(localStorage.getItem(sessionKey)) } catch { /* Sign in normally. */ }
+  if (saved?.session && saved.expires > Date.now()) {
+    remember.checked = true
+    login(saved)
+  } else {
+    localStorage.removeItem(sessionKey)
+    input.focus()
+  }
 }

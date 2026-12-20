@@ -110,17 +110,15 @@ nav button[aria-current] { color: #111; background: var(--pale); font-weight: 56
 dialog { width: min(370px, 90vw); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; padding: 22px }
 dialog::backdrop { background: #0002 }
 dialog h2 { margin: 0; font-size: 17px }
-#account p, #message { font-size: 14px; line-height: 1.5; color: var(--muted) }
+#account p { font-size: 14px; line-height: 1.5; color: var(--muted) }
 #access { text-align: left; font-size: 13.5px; line-height: 1.5; margin: 18px 0 6px }
-#access a { color: inherit }
 #access input[type=password] { display: block; width: 100%; margin: 6px 0 10px; padding: 9px 10px; border-radius: 7px; border: 1px solid var(--line); font-size: 16px }
 #access input:focus { outline: 1px solid #777 }
+#access .remember { display: flex; align-items: center; gap: 8px; margin: 12px 0; cursor: pointer }
+#remember { margin: 0; accent-color: var(--ink) }
 #connect { width: 100%; justify-content: center }
 #auth-error { color: var(--ink); font-size: 13px }
-#access small { display: block; color: var(--muted); font-size: 12.5px; margin: -2px 0 15px }
-#access button[type=button] { margin: 4px auto; color: var(--muted); font-weight: 400 }
-#manage-login summary { cursor: pointer; color: var(--muted); font-size: 13px }
-#manage-login button { padding-left: 0 }
+#migration summary { cursor: pointer; color: var(--muted); font-size: 13px }
 .actions { display: flex; justify-content: space-between; margin-top: 16px }
 #close { margin-left: auto }
 .primary { background: var(--ink); color: white; padding: 0 14px }

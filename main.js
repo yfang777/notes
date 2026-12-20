@@ -11,8 +11,7 @@ import {
 } from 'lucide'
 import { formulas, editFormula, mathKey, previewDraft, pasteMath, rerenderMath } from './math.js'
 import { createSync } from './sync.js'
-import { connectGitHub, GitHubError } from './github.js'
-import { setupAccess, resetLogin } from './access.js'
+import { setupAccess, NotesError } from './access.js'
 import { setupPublisher } from './publish.js'
 
 createIcons({ icons: {
@@ -26,28 +25,14 @@ const title = $('#title')
 const search = $('#search')
 const nav = $('nav')
 const options = $('#options')
-const prefix = 'notes:v1:'
-const key = id => prefix + id
 const noteName = note => note.title.trim() || 'Untitled'
-const local = ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)
-const localNotes = () => Object.keys(localStorage).filter(k => k.startsWith(prefix))
-  .map(k => JSON.parse(localStorage.getItem(k)))
 const notes = []
+const lastKey = 'notes:last:shared:v1'
 let current, editor, remote, sync
-let lastKey = 'notes:last'
 
 function save(note) {
   if (!notes.includes(note)) notes.push(note)
-  if (sync) {
-    sync.save(note.id, note)
-    return
-  }
-  try {
-    localStorage.setItem(key(note.id), JSON.stringify(note))
-    $('#save-error').hidden = true
-  } catch {
-    $('#save-error').hidden = false
-  }
+  sync.save(note.id, note)
 }
 
 function blankNote() {
@@ -194,12 +179,10 @@ $('#pin').onclick = () => {
   updatePin()
 }
 $('#delete').onclick = () => {
-  const where = sync ? 'all synced devices' : 'this browser'
-  if (!notes.includes(current) || !confirm('Delete “' + noteName(current) + '” from ' + where + '?')) return
-  if (sync) sync.save(current.id, null)
-  else localStorage.removeItem(key(current.id))
+  if (!notes.includes(current) || !confirm('Delete “' + noteName(current) + '” from all synced devices?')) return
+  sync.save(current.id, null)
   notes.splice(notes.indexOf(current), 1)
-  openNote(notes[0] ?? (sync ? blankNote() : makeNote()))
+  openNote(notes[0] ?? blankNote())
 }
 $('#export').onclick = () => {
   const link = document.createElement('a')
@@ -308,10 +291,6 @@ const warning = $('#save-error')
 const access = $('#access')
 let failure
 
-function errorText(error) {
-  return error instanceof GitHubError ? error.message : 'Cannot reach GitHub. Check your connection and try again.'
-}
-
 function applyRemote(id, body, conflict) {
   const index = notes.findIndex(note => note.id === id)
   if (index >= 0) notes.splice(index, 1)
@@ -329,61 +308,60 @@ function applyRemote(id, body, conflict) {
 
 function syncStatus({ pending, failed, storageError }) {
   failure = failed
-  $('#sync-status').textContent = failed ? 'GitHub sync paused' : pending ? 'Syncing…' : 'Synced · GitHub'
+  $('#sync-status').textContent = failed ? 'Sync paused' : pending ? 'Syncing…' : 'Synced'
   warning.hidden = !failed && !storageError
   warning.textContent = storageError ? 'Draft storage full. Keep this tab open.'
-    : pending ? 'Not synced. Keep this tab open. Check GitHub sync in …' : 'GitHub sync paused. Check …'
-  $('#forget-login').disabled = $('#logout').disabled = pending > 0
+    : pending ? 'Not synced. Keep this tab open. Check Sync in …' : 'Sync paused. Check …'
+  $('#logout').disabled = pending > 0
   if (dialog.open && sync) updateAccount()
 }
 
 function updateAccount() {
-  $('#manage-login').hidden = $('#logout').hidden = $('#refresh').hidden = !sync
-  access.hidden = !!sync && !failure
-  info.textContent = failure ? errorText(failure)
-    : sync ? 'Connected to yfang777/notes-data. Changes sync automatically.'
-    : 'Connect to private yfang777/notes-data, then choose which local notes to copy.'
+  access.hidden = failure?.status !== 401
+  info.textContent = failure ? (failure instanceof NotesError ? failure.message : 'Cannot reach Notes. Check your connection.')
+    : sync.dirty() ? 'Saving your edits…' : 'Your notes are up to date.'
+}
+
+// Keep old browser drafts available. Import only what the user selects, as new copies.
+function browserDrafts() {
+  const drafts = []
+  for (const key of Object.keys(localStorage)) {
+    if (!key.startsWith('notes:v1:')) continue
+    try {
+      const draft = JSON.parse(localStorage.getItem(key))
+      if (draft?.doc || draft?.markdown || draft?.title) drafts.push(draft)
+    } catch { /* An unreadable legacy draft should not block the notebook. */ }
+  }
+  try {
+    for (const key of Object.keys(sessionStorage)) {
+      if (!key.startsWith('notes:pending:github:')) continue
+      for (const [, draft] of JSON.parse(sessionStorage.getItem(key))) if (draft.body) drafts.push(draft.body)
+    }
+  } catch { /* Leave any unrecognized data intact. */ }
+  return drafts
 }
 
 function showAccount() {
   $('#credentials').append(access)
-  resetLogin()
   updateAccount()
-  const existing = new Map(notes.map(note => [note.id, note]))
-  const available = sync && local ? localNotes().filter(note => {
-    if (!sync.has(note.id)) return true
-    const synced = existing.get(note.id)
-    return synced && note.importRevision > (synced.importRevision ?? 1)
-  }) : []
+  const available = browserDrafts()
   $('#migration').hidden = !available.length
-  if (available.length && !failure) info.textContent += ' Local originals stay in this browser.'
   const choices = $('#choices')
   choices.replaceChildren()
-  const selected = () => available.filter((note, i) => choices.children[i].firstChild.checked)
-  for (const note of available) {
+  for (const draft of available) {
     const label = document.createElement('label')
     const box = document.createElement('input')
     box.type = 'checkbox'
-    const update = existing.has(note.id)
-    box.checked = !update
-    label.append(box, (update ? 'Update from this Mac · ' : '') + noteName(note))
+    label.append(box, ' ' + noteName(draft))
     choices.append(label)
   }
+  const selected = () => available.filter((_, i) => choices.children[i].firstChild.checked)
   choices.onchange = () => { $('#upload').disabled = !selected().length }
   choices.onchange()
   $('#upload').onclick = () => {
-    const toCopy = selected().filter(note => !sync.has(note.id) ||
-      (existing.has(note.id) && notes.includes(existing.get(note.id))))
-    const updates = toCopy.filter(note => existing.has(note.id))
-    if (updates.length && !confirm('Replace the synced version of “' +
-      updates.map(noteName).join('”, “') + '” with the newer import from this Mac?')) return
+    const copies = selected().map(note => makeNote({ ...note, id: crypto.randomUUID(), title: noteName(note) + ' (imported)' }))
     dialog.close()
-    for (const note of toCopy) {
-      const index = notes.indexOf(existing.get(note.id))
-      if (index >= 0) notes[index] = note
-      save(note)
-    }
-    if (toCopy.length) openNote(toCopy[0])
+    if (copies.length) openNote(copies[0])
     sync.sync()
   }
   dialog.showModal()
@@ -392,49 +370,25 @@ function showAccount() {
 $('#cloud').onclick = showAccount
 $('#close').onclick = () => dialog.close()
 $('#refresh').onclick = () => sync.sync(true)
-$('#local').onclick = () => {
-  access.reset()
-  notes.push(...localNotes())
-  showNotes()
-}
-$('#logout').onclick = () => {
-  if (sync.dirty()) return
-  location.reload()
-}
 
-function showNotes() {
-  $('#gate').hidden = true
-  $('main').hidden = false
-  openNote(notes.find(note => note.id === localStorage.getItem(lastKey)) ?? notes[0] ?? blankNote())
-}
-
-async function connect(value, verified) {
-  const github = await connectGitHub(value)
+async function connect(client) {
   if (sync) {
-    if (github.account !== remote.account) throw new GitHubError('This is a different repository.')
-    verified()
-    Object.assign(remote, github)
+    Object.assign(remote, client)
     await sync.sync(true)
     return
   }
-
-  // Keep the local editor intact until the entire private notebook is available.
   const initial = []
-  const next = createSync(github, sessionStorage, github.account, (...args) => {
+  const next = createSync(client, sessionStorage, client.account, (...args) => {
     if (sync) applyRemote(...args)
     else initial.push(args)
   }, syncStatus)
   await next.load()
-  verified()
-  remote = github
+  remote = client
   sync = next
-  if (dialog.open) dialog.close()
-  lastKey = 'notes:last:' + github.account
-  current = null
-  notes.length = 0
   for (const args of initial.splice(0)) applyRemote(...args)
-  showNotes()
-  if (local && !notes.length && localNotes().some(note => !sync.has(note.id))) showAccount()
+  $('#gate').hidden = true
+  $('main').hidden = false
+  openNote(notes.find(note => note.id === localStorage.getItem(lastKey)) ?? notes[0] ?? blankNote())
 
   const refresh = () => { if (!document.hidden) sync.sync(true) }
   setInterval(refresh, 30000)
@@ -448,57 +402,5 @@ async function connect(value, verified) {
   })
 }
 
-// Apply a formatting-only import to the existing document, retaining local edits.
-function foldListUnder(doc, heading) {
-  const blocks = doc.content
-  const index = blocks.findIndex(block => block.type === 'heading' &&
-    block.content?.map(part => part.text).join('') === heading)
-  if (index < 0 || blocks[index + 1]?.type !== 'bulletList') return
-  const items = blocks[index + 1].content
-  if (!items?.every(item => item.content?.[0]?.type === 'paragraph' && item.content.length > 1)) return
-  const toggles = items.map(({ content: [question, ...answer] }) =>
-    toggleBlock(question.content, answer, false))
-  blocks.splice(index + 1, 1, ...toggles)
-}
-
-// Stage local imports once, without using the GitHub write queue. Deletions stay deleted.
-if (import.meta.env.DEV && local) {
-  const imports = import.meta.glob('./.local-imports/*.json', { eager: true, import: 'default' })
-  for (const { replaceAt, foldList, ...note } of Object.values(imports)) {
-    const marker = 'notes:imported:' + note.id
-    const backup = 'notes:backup:' + note.id
-    const target = key(note.id)
-    try {
-      const revision = note.importRevision ?? 1
-      const previous = Number(localStorage.getItem(marker))
-      if (revision > previous) {
-        const original = localStorage.getItem(target)
-        if (original && previous) localStorage.setItem(marker + ':before:' + revision, original)
-        let imported = note
-        if (original && previous && foldList?.fromRevision === previous) {
-          imported = JSON.parse(original)
-          if (imported.doc) foldListUnder(imported.doc, foldList.heading)
-          else imported.markdown = note.markdown
-          imported.importRevision = revision
-        }
-        if (!original || previous) localStorage.setItem(target, JSON.stringify(imported))
-        localStorage.setItem('notes:last', note.id)
-        localStorage.setItem(marker, String(revision))
-      }
-      // The backup doubles as the completion marker. Never prune a later edit or new note.
-      if (replaceAt !== location.origin || localStorage.getItem(backup) || !localStorage.getItem(target)) continue
-      const others = Object.keys(localStorage).filter(k => k.startsWith(prefix) && k !== target)
-      localStorage.setItem(backup, JSON.stringify(others.map(k => JSON.parse(localStorage.getItem(k)))))
-      for (const k of others) localStorage.removeItem(k)
-      localStorage.setItem('notes:last', note.id)
-    } catch {
-      warning.hidden = false
-      warning.textContent = 'Local import paused. Check available browser storage.'
-    }
-  }
-}
-
 $('#gate').hidden = false
-$('#local').hidden = !local
-$('#message').textContent = 'Private notebook · yfang777'
 setupAccess(connect)
