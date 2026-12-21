@@ -26,29 +26,3 @@ test('expired sessions pause sync without passing response text to the UI', asyn
   const client = notebook('expired', () => new Response('private error', { status: 401 }))
   await assert.rejects(client.read(new Map()), error => error instanceof NotesError && error.status === 401 && !error.message.includes('private error'))
 })
-
-test('cloud chat uses the active Notes session and sends only the prompt to the fixed service', async () => {
-  const ask = { provider: 'claude', model: 'claude-sonnet-4-6', messages: ['formula'] }
-  const calls = []
-  const client = notebook('private-session', async (url, options) => {
-    assert.equal(options.headers.Authorization, 'Bearer private-session')
-    assert.equal(options.credentials, 'omit')
-    assert.equal(options.redirect, 'error')
-    assert(!options.body.includes('private-session'))
-    calls.push([url, JSON.parse(options.body)])
-    if (url.endsWith('/status')) return Response.json({ models: [], used: 0, limit: 10000000 })
-    return new Response('stream')
-  })
-  assert.equal((await client.cloudChat('status')).limit, 10000000)
-  assert.equal(await new Response(await client.cloudChat('ask', ask)).text(), 'stream')
-  await assert.rejects(client.cloudChat('../save'), /Invalid/)
-  const service = 'https://yuan-notes-sync.aromaticvanilla256.chatgpt.site/chat/'
-  assert.deepEqual(calls, [[service + 'status', {}], [service + 'ask', ask]])
-})
-
-test('expired cloud sessions and exhausted budget produce actionable errors', async () => {
-  const expired = notebook('old', async () => new Response('private', { status: 401 }))
-  await assert.rejects(expired.cloudChat('ask'), /Unlock Notes/)
-  const spent = notebook('paid', async () => Response.json({ error: 'Monthly budget reached.' }, { status: 429 }))
-  await assert.rejects(spent.cloudChat('ask'), /Monthly budget/)
-})

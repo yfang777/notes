@@ -5,8 +5,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5173 --strictPort",
     "build": "vite build --base=./",
-    "test": "node --test",
-    "chat": "vite build --mode chat --base=./ --outDir dist-chat && node server/start-chat.js"
+    "test": "node --test"
   },
   "dependencies": {
     "@tiptap/core": "^3.35.3",
@@ -15,8 +14,6 @@
     "@tiptap/extension-mathematics": "^3.35.3",
     "@tiptap/markdown": "^3.35.3",
     "@tiptap/starter-kit": "^3.35.3",
-    "eventsource-parser": "^3.1.1",
-    "jose": "^6.3.1",
     "katex": "0.18.10",
     "lucide": "^1.94.0"
   },

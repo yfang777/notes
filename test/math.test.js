@@ -4,7 +4,7 @@ import { Editor } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
 import { Markdown } from '@tiptap/markdown'
 import katex from 'katex'
-import { deleteDisplay, editFormula, formulas, mathInput, mathKey, pasteMath, rerenderMath } from '../math.js'
+import { deleteDisplay, deleteFormula, editFormula, formulas, mathInput, mathKey, pasteMath, rerenderMath } from '../math.js'
 import { displayLatex } from '../latex.js'
 import { renderArticle } from '../article.js'
 
@@ -65,19 +65,61 @@ test('deleting the only formula leaves an editable paragraph', () => {
   assert.deepEqual(editor.getJSON().content, [paragraph(text('Continue'))])
 })
 
-test('display deletion ignores ordinary text, unfinished drafts, inline math and read-only views', () => {
+test('deleting an edited inline formula preserves text, adjacent math and marks through undo and redo', () => {
+  const next = { type: 'inlineMath', attrs: { latex: 'y' } }
+  const inline = { type: 'inlineMath', attrs: { latex: 'x' }, marks: [{ type: 'bold' }] }
+  const editor = notebook(paragraph(text('A'), inline, next, text('B')))
+  openFormula(editor, 2)
+  type(editor, '^2')
+  assert.ok(deleteFormula(editor.view))
+  const doc = (...content) => editor.schema.nodeFromJSON({ type: 'doc', content: [paragraph(...content)] })
+  const deleted = doc(text('A'), next, text('B'))
+  assert.ok(editor.state.doc.eq(deleted))
+  assert.equal(editor.state.selection.from, 2)
+  assert.ok(editor.commands.undo())
+  const restored = { ...inline, attrs: { latex: 'x^2' } }
+  assert.ok(editor.state.doc.eq(doc(text('A'), restored, next, text('B'))))
+  assert.ok(editor.commands.redo())
+  assert.ok(editor.state.doc.eq(deleted))
+})
+
+test('deleting an inline formula alone leaves the caret ready for text', () => {
+  const editor = notebook(paragraph({ type: 'inlineMath', attrs: { latex: 'y' } }))
+  openFormula(editor, 1)
+  assert.ok(deleteFormula(editor.view))
+  type(editor, 'Continue')
+  assert.deepEqual(editor.getJSON().content, [paragraph(text('Continue'))])
+  assert.ok(editor.commands.undo())
+  assert.ok(editor.isEmpty)
+})
+
+test('an inline formula containing an escaped dollar can be deleted and restored', () => {
+  const editor = notebook(paragraph({ type: 'inlineMath', attrs: { latex: String.raw`\$5` } }))
+  const original = editor.state.doc
+  openFormula(editor, 1)
+  assert.equal(deleteDisplay(editor.view), false)
+  assert.ok(deleteFormula(editor.view))
+  assert.ok(editor.isEmpty)
+  assert.ok(editor.commands.undo())
+  assert.ok(editor.state.doc.eq(original))
+})
+
+test('formula deletion ignores ordinary text, unfinished drafts and read-only views', () => {
   for (const value of ['plain text', '$$unfinished', '$$$$', 'before $$x$$']) {
     const editor = notebook(paragraph(text(value)))
-    assert.equal(deleteDisplay(editor.view), false)
+    assert.equal(deleteFormula(editor.view), false)
     assert.equal(editor.state.doc.textContent, value)
   }
   const editor = notebook(paragraph({ type: 'inlineMath', attrs: { latex: 'y' } }))
   openFormula(editor, 1)
-  assert.equal(deleteDisplay(editor.view), false)
+  assert.equal(deleteFormula({ state: editor.state, editable: false }), false)
   assert.equal(editor.state.doc.textContent, '$y$')
+  type(editor, '$z')
+  assert.equal(deleteFormula(editor.view), false)
+  assert.equal(editor.state.doc.textContent, '$y$z$')
   const display = notebook(block('z'))
   openFormula(display, 0)
-  assert.equal(deleteDisplay({ state: display.state, editable: false }), false)
+  assert.equal(deleteFormula({ state: display.state, editable: false }), false)
 })
 
 test('typing the closing dollars compiles a single paragraph and undo restores its lines', () => {

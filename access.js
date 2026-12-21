@@ -35,49 +35,15 @@ async function request(route, body, session, send = fetch) {
 }
 
 export function notebook(session, send = fetch) {
-  let revisions
   return {
     account: 'shared:v1',
     async read(versions) {
       const { rows } = await request('/changes', { known: Object.fromEntries(versions) }, session, send)
-      revisions = versions
       return rows
-    },
-    async cloudChat(action, data = {}, signal) {
-      if (action !== 'status' && action !== 'ask') throw new Error('Invalid chat request.')
-      const timeout = AbortSignal.timeout(action === 'ask' ? 300000 : 20000)
-      const res = await send(origin + '/chat/' + action, {
-        method: 'POST', credentials: 'omit', cache: 'no-store', redirect: 'error',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session },
-        body: JSON.stringify(data), signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-      })
-      if (!res.ok) {
-        const detail = await res.json().catch(() => ({}))
-        if (res.status === 401 || res.status === 413 || res.status === 403) {
-          throw new Error(res.status === 401 ? 'Unlock Notes again to use chat.'
-            : res.status === 413 ? 'Try a smaller message or screenshot.' : 'Chat access denied.')
-        }
-        throw new Error(typeof detail.error === 'string' ? detail.error : 'Cloud chat is unavailable. Try again.')
-      }
-      return action === 'ask' ? res.body : res.json()
-    },
-    async localClaude() {
-      if (import.meta.env?.MODE !== 'chat' || location.origin !== 'http://127.0.0.1:5173') throw new Error('Open local Notes.')
-      const response = await send('/chat/claude', {
-        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session },
-        body: JSON.stringify({ known: Object.fromEntries(revisions) }), redirect: 'error',
-        signal: AbortSignal.timeout(30000),
-      })
-      const state = await response.json()
-      if (!response.ok) throw Object.assign(new Error(state.error || 'Could not connect to Claude.'), { code: state.code })
-      return state
     },
     write: ({ id, change, base, body }) => request('/save', { id, change, base, body }, session, send),
     blog: (action, body = {}) => request('/blog/' + action, body, session, send),
     logout: async () => {
-      if (import.meta.env?.MODE === 'chat') await send('/chat/claude-lock', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(2000),
-      }).catch(() => {})
       if (localBlog) await request('/blog/lock', {}, session, send).catch(() => {})
       return request('/logout', {}, session, send)
     },

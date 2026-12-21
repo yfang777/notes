@@ -214,18 +214,29 @@ summary:has(> br:only-child)::before { content: "Toggle title"; color: #8e8e8e; 
 .math-source-block { background: var(--panel); border-radius: 6px; padding: 10px 12px }
 .math-source-block:has(.math-delete) { position: relative; padding-right: 44px }
 .math-delete {
+  display: inline-flex;
+  vertical-align: middle;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  justify-content: center;
+  color: var(--muted);
+  background: var(--panel);
+  user-select: none;
+}
+.math-delete svg { width: 16px; height: 16px }
+.math-source-block .math-delete {
   position: absolute;
   top: 4px;
   right: 4px;
   width: 34px;
   height: 34px;
-  padding: 0;
-  justify-content: center;
-  font: 20px/1 var(--font);
-  color: var(--muted);
-  user-select: none;
 }
-.math-delete:hover, .math-delete:focus-visible { color: var(--ink); background: var(--pale) }
+.math-delete:hover, .math-delete:focus-visible { color: #ae291e; background: #fcece9 }
+@media (pointer: coarse) {
+  .math-delete, .math-source-block .math-delete { width: 40px; height: 40px }
+  .math-source-block:has(.math-delete) { padding-right: 50px; min-height: 48px }
+}
 #draft {
   position: fixed;
   pointer-events: none;

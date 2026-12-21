@@ -3,6 +3,7 @@ import { closeHistory } from '@tiptap/pm/history'
 import { Plugin, PluginKey, Selection, TextSelection } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { InlineMath, BlockMath } from '@tiptap/extension-mathematics'
+import { createElement, Trash2 } from 'lucide'
 import katex from 'katex'
 import { macros } from './macros.js'
 import { displayLatex } from './latex.js'
@@ -133,16 +134,45 @@ function insertDisplay(view, tr, text) {
   return true
 }
 
+function inlineLatex(doc, { from, to }) {
+  const raw = sourceText(doc, from, to)
+  if (raw.length !== to - from) return
+  return raw.match(/^\$((?:\\\$|[^$\n\uFFFC])*)\$$/)?.[1].trim()
+}
+
+function finishInline(tr, { from, to }, latex) {
+  tr.setMeta(source, null)
+  if (latex === undefined) return tr
+  if (!latex) return tr.delete(from, to)
+  const marks = tr.doc.resolve(from).nodeAfter.marks
+  return tr.replaceWith(from, to, tr.doc.type.schema.nodes.inlineMath.create({ latex }, null, marks))
+}
+
+export function deleteFormula(view) {
+  const { state } = view
+  const range = source.getState(state)
+  if (!range || range.block) return deleteDisplay(view)
+  if (!view.editable) return false
+  const latex = inlineLatex(state.doc, range)
+  if (!latex) return false
+  return removeMath(view, finishInline(state.tr, range, latex), range.from + 1)
+}
+
 export function deleteDisplay(view) {
   const { state } = view
   const display = currentDisplay(state)
   if (!view.editable || !display?.closed || !display.latex.trim()) return false
   const { $from } = state.selection
-  // Commit edits first so one undo restores the rendered equation, even after a redo.
   const commit = finishDisplay(state.tr, $from.before(), display.latex)
-  const end = commit.mapping.map($from.after())
+  return removeMath(view, commit, commit.mapping.map($from.after()))
+}
+
+// Commit edits first so one undo restores the rendered equation, even after a redo.
+function removeMath(view, commit, end) {
   view.dispatch(commit)
   view.dispatch(closeHistory(view.state.tr.delete(end - 1, end)).scrollIntoView())
+  // Keep the next keystroke out of the deletion's undo step.
+  view.dispatch(closeHistory(view.state.tr))
   return true
 }
 
@@ -152,11 +182,11 @@ function deleteButton(view) {
   button.className = 'math-delete'
   button.title = 'Delete formula'
   button.setAttribute('aria-label', button.title)
-  button.textContent = '×'
+  button.append(createElement(Trash2))
   // Keep the source open until the click. Blurring the editor normally renders it.
   button.addEventListener('pointerdown', event => event.preventDefault())
   button.onclick = () => {
-    if (deleteDisplay(view)) view.focus()
+    if (deleteFormula(view)) view.focus()
   }
   button.onblur = event => {
     if (event.relatedTarget !== view.dom && !view.isDestroyed && source.getState(view.state)) {
@@ -189,14 +219,18 @@ function sourcePlugin() {
         if (!range) return null
         const { from, to } = range
         const decorations = [Decoration.inline(from, to, { class: 'math-source', spellcheck: 'false' })]
+        let buttonPos
         if (range.block && standalone(state.doc.resolve(from), to)) {
           decorations.push(Decoration.node(from - 1, to + 1, { class: 'math-source-block', spellcheck: 'false' }))
           const display = currentDisplay(state)
-          if (display?.closed && display.latex.trim()) {
-            decorations.push(Decoration.widget(from, deleteButton, {
-              key: 'math-delete', side: -1, stopEvent: () => true,
-            }))
-          }
+          if (display?.closed && display.latex.trim()) buttonPos = from
+        } else if (!range.block && inlineLatex(state.doc, range)) {
+          buttonPos = to
+        }
+        if (buttonPos !== undefined) {
+          decorations.push(Decoration.widget(buttonPos, deleteButton, {
+            key: 'math-delete', marks: [], side: -1, stopEvent: () => true,
+          }))
         }
         return DecorationSet.create(state.doc, decorations)
       },
@@ -219,12 +253,7 @@ function sourcePlugin() {
         const direction = head === from ? -1 : head > from && head <= to ? 1 : 0
         return finishDisplay(tr, from - 1, display.latex, direction)
       }
-      const raw = sourceText(state.doc, from, to)
-      const match = raw.match(/^\$([^$\n\uFFFC]*)\$$/)
-      if (!match || raw.length !== to - from) return tr
-      const latex = match[1].trim()
-      if (!latex) return tr.delete(from, to)
-      return tr.replaceWith(from, to, state.schema.nodes.inlineMath.create({ latex }, null, start.nodeAfter.marks))
+      return finishInline(tr, range, inlineLatex(state.doc, range))
     },
   })
 }

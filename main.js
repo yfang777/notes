@@ -31,7 +31,7 @@ document.addEventListener('scroll', () => { draft.hidden = true }, true)
 const noteName = note => note.title.trim() || 'Untitled'
 const notes = []
 const lastKey = 'notes:last:shared:v1'
-let current, editor, remote, sync, chat
+let current, editor, remote, sync
 
 function save(note) {
   if (!notes.includes(note)) notes.push(note)
@@ -155,7 +155,6 @@ function openNote(note) {
   updateToolbar()
   updatePin()
   $('#scroll').scrollTop = 0
-  chat?.noteChanged()
   if (!note.title && editor.isEmpty) title.focus()
 }
 
@@ -410,16 +409,3 @@ async function connect(client) {
 
 $('#gate').hidden = false
 setupAccess(connect)
-
-const localChat = import.meta.env.MODE === 'chat' && location.origin === 'http://127.0.0.1:5173'
-if (localChat || import.meta.env.MODE === 'production') {
-  import('./chat.js').then(({ setupChat }) => {
-    chat = setupChat(() => ({
-      note: current, editor,
-      setTitle(value) {
-        title.value = value
-        title.dispatchEvent(new Event('input'))
-      },
-    }), () => remote.localClaude(), localChat ? null : (...args) => remote.cloudChat(...args))
-  })
-}
