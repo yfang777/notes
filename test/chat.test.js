@@ -35,6 +35,18 @@ test('a reply can only insert text, breaks, and editable inline or display math'
   ])
 })
 
+test('bare LaTeX stays copyable as text, including multiline row spacing', () => {
+  const lines = String.raw`\begin{aligned}
+x &= \frac{2}{4} \\[3pt]
+&= \frac{1}{2}
+\end{aligned}`.split('\n')
+  const blocks = replyBlocks(lines.join('\n'))
+  assert.equal(blocks.length, 1)
+  assert.deepEqual(blocks[0].content, lines.flatMap((text, index) => [
+    ...(index ? [{ type: 'hardBreak' }] : []), { type: 'text', text },
+  ]))
+})
+
 const stream = (...events) => events.map(event => 'data: ' + JSON.stringify(event) + '\r\n\r\n').join('')
 const delta = { type: 'response.output_text.delta', delta: '∇' }
 const complete = { type: 'response.completed' }

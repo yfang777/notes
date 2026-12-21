@@ -12,11 +12,7 @@
   max-height: min(76dvh, 100dvh - 72px);
   overflow: hidden;
   outline: none;
-  padding: 6px;
-  border-radius: 20px;
-  background: linear-gradient(140deg, #e2efff, #f4f4ff 50%, #e9ecfc);
   color: #202126;
-  box-shadow: 0 12px 32px #52539018, 0 1px 4px #52648a19, inset 0 0 0 1px #fff9;
   font: 15px/1.45 var(--font);
   letter-spacing: -.08px;
 }
@@ -24,21 +20,19 @@
 #chat-scroll { overflow-y: auto; overscroll-behavior: contain; overflow-anchor: none }
 #chat-scroll:has(#chat-messages:empty) { display: none }
 #chat-form, .chat-user, .chat-answer {
-  padding: 12px 14px;
+  padding: 12px 3px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.chat-user { font-weight: 590 }
-.chat-answer { padding-top: 3px; color: #39446a }
+.chat-user { font-weight: 590; letter-spacing: -.3px; border-bottom: 1px solid #25282a }
+.chat-answer { color: #4a4c52 }
 #chat-form {
   flex: none;
   white-space: normal;
   max-height: 46dvh;
   overflow-y: auto;
   cursor: text;
-  border-radius: 14px;
-  background: #ffffffce;
-  box-shadow: 0 1px 4px #41528110;
+  border-bottom: 1px solid #838891;
 }
 #chat-question {
   display: block;
@@ -51,7 +45,6 @@
   outline: none;
   resize: none;
   overflow-wrap: anywhere;
-  color: #1069dd;
   caret-color: #007aff;
 }
 #chat-session.dragging #chat-form { background: #e8f2ff }
