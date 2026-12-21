@@ -4,7 +4,7 @@ import { Editor } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
 import { Markdown } from '@tiptap/markdown'
 import katex from 'katex'
-import { formulas, mathInput, mathKey, pasteMath, rerenderMath } from '../math.js'
+import { deleteDisplay, editFormula, formulas, mathInput, mathKey, pasteMath, rerenderMath } from '../math.js'
 import { displayLatex } from '../latex.js'
 import { renderArticle } from '../article.js'
 
@@ -32,6 +32,53 @@ function type(editor, value) {
   const insert = () => view.state.tr.insertText(value, from, to)
   if (!mathInput(view, from, to, value, insert)) view.dispatch(insert())
 }
+
+function openFormula(editor, pos) {
+  const view = Object.assign(editor.view, { focus() {} })
+  editFormula({ view, state: editor.state, isEditable: true }, editor.state.doc.nodeAt(pos), pos)
+}
+
+test('deleting an edited display only removes its block and undo restores a working formula', () => {
+  const before = paragraph(text('Before'))
+  const after = paragraph(text('After'))
+  const editor = notebook(before, block(equation), after)
+  openFormula(editor, editor.state.doc.firstChild.nodeSize)
+  type(editor, '4')
+  assert.ok(deleteDisplay(editor.view))
+  assert.deepEqual(editor.getJSON().content, [before, after])
+  assert.ok(editor.commands.undo())
+  const restored = editor.state.doc
+  assert.equal(restored.child(1).type.name, 'blockMath')
+  assert.equal(restored.child(1).attrs.latex, equation + '4')
+  assert.ok(editor.commands.redo())
+  assert.deepEqual(editor.getJSON().content, [before, after])
+  assert.ok(editor.commands.undo())
+  assert.ok(editor.state.doc.eq(restored))
+})
+
+test('deleting the only formula leaves an editable paragraph', () => {
+  const editor = notebook(block('x'))
+  openFormula(editor, 0)
+  assert.ok(deleteDisplay(editor.view))
+  assert.ok(editor.isEmpty)
+  type(editor, 'Continue')
+  assert.deepEqual(editor.getJSON().content, [paragraph(text('Continue'))])
+})
+
+test('display deletion ignores ordinary text, unfinished drafts, inline math and read-only views', () => {
+  for (const value of ['plain text', '$$unfinished', '$$$$', 'before $$x$$']) {
+    const editor = notebook(paragraph(text(value)))
+    assert.equal(deleteDisplay(editor.view), false)
+    assert.equal(editor.state.doc.textContent, value)
+  }
+  const editor = notebook(paragraph({ type: 'inlineMath', attrs: { latex: 'y' } }))
+  openFormula(editor, 1)
+  assert.equal(deleteDisplay(editor.view), false)
+  assert.equal(editor.state.doc.textContent, '$y$')
+  const display = notebook(block('z'))
+  openFormula(display, 0)
+  assert.equal(deleteDisplay({ state: display.state, editable: false }), false)
+})
 
 test('typing the closing dollars compiles a single paragraph and undo restores its lines', () => {
   const editor = notebook()

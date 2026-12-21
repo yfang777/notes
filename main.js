@@ -156,6 +156,7 @@ function openNote(note) {
   updatePin()
   $('#scroll').scrollTop = 0
   chat?.noteChanged()
+  if (!note.title && editor.isEmpty) title.focus()
 }
 
 function updatePin() {
@@ -173,10 +174,7 @@ title.onkeydown = event => {
     editor.commands.focus('start')
   }
 }
-$('#new').onclick = () => {
-  openNote(makeNote())
-  title.focus()
-}
+$('#new').onclick = () => openNote(makeNote())
 $('#pencil').onmousedown = event => event.preventDefault()
 $('#pin').onclick = () => {
   current.pinned = !current.pinned

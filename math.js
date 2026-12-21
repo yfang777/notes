@@ -133,6 +133,39 @@ function insertDisplay(view, tr, text) {
   return true
 }
 
+export function deleteDisplay(view) {
+  const { state } = view
+  const display = currentDisplay(state)
+  if (!view.editable || !display?.closed || !display.latex.trim()) return false
+  const { $from } = state.selection
+  // Commit edits first so one undo restores the rendered equation, even after a redo.
+  const commit = finishDisplay(state.tr, $from.before(), display.latex)
+  const end = commit.mapping.map($from.after())
+  view.dispatch(commit)
+  view.dispatch(closeHistory(view.state.tr.delete(end - 1, end)).scrollIntoView())
+  return true
+}
+
+function deleteButton(view) {
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.className = 'math-delete'
+  button.title = 'Delete formula'
+  button.setAttribute('aria-label', button.title)
+  button.textContent = '×'
+  // Keep the source open until the click. Blurring the editor normally renders it.
+  button.addEventListener('pointerdown', event => event.preventDefault())
+  button.onclick = () => {
+    if (deleteDisplay(view)) view.focus()
+  }
+  button.onblur = event => {
+    if (event.relatedTarget !== view.dom && !view.isDestroyed && source.getState(view.state)) {
+      view.dispatch(view.state.tr.setMeta('blur', { event }))
+    }
+  }
+  return button
+}
+
 // The source is ordinary editor text. Track its range as the user edits it.
 function sourcePlugin() {
   return new Plugin({
@@ -158,6 +191,12 @@ function sourcePlugin() {
         const decorations = [Decoration.inline(from, to, { class: 'math-source', spellcheck: 'false' })]
         if (range.block && standalone(state.doc.resolve(from), to)) {
           decorations.push(Decoration.node(from - 1, to + 1, { class: 'math-source-block', spellcheck: 'false' }))
+          const display = currentDisplay(state)
+          if (display?.closed && display.latex.trim()) {
+            decorations.push(Decoration.widget(from, deleteButton, {
+              key: 'math-delete', side: -1, stopEvent: () => true,
+            }))
+          }
         }
         return DecorationSet.create(state.doc, decorations)
       },
@@ -167,7 +206,11 @@ function sourcePlugin() {
       if (!range) return
       const { from, to } = range
       const { head } = state.selection
-      if (head > from && head < to && !transactions.some(tr => tr.getMeta('blur'))) return
+      const blurred = transactions.some(tr => {
+        const blur = tr.getMeta('blur')
+        return blur && !blur.event?.relatedTarget?.classList?.contains('math-delete')
+      })
+      if (head > from && head < to && !blurred) return
       const tr = state.tr.setMeta(source, null)
       const start = state.doc.resolve(from)
       if (range.block && standalone(start, to)) {

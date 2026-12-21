@@ -212,6 +212,20 @@ summary:has(> br:only-child)::before { content: "Toggle title"; color: #8e8e8e; 
 .tiptap > p:only-child:has(> br:only-child)::before { content: 'Start writing…'; color: #8e8e8e; pointer-events: none; float: left; height: 0 }
 .math-source { font: .9em/1.5 ui-monospace, monospace; background: var(--panel); border-radius: 4px }
 .math-source-block { background: var(--panel); border-radius: 6px; padding: 10px 12px }
+.math-source-block:has(.math-delete) { position: relative; padding-right: 44px }
+.math-delete {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  justify-content: center;
+  font: 20px/1 var(--font);
+  color: var(--muted);
+  user-select: none;
+}
+.math-delete:hover, .math-delete:focus-visible { color: var(--ink); background: var(--pale) }
 #draft {
   position: fixed;
   pointer-events: none;
