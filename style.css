@@ -181,7 +181,9 @@ article {
 }
 .tiptap { outline: none; overflow-wrap: anywhere; min-height: 45vh }
 .tiptap p { margin: 1em 0 }
-.tiptap img[src] { display: block; max-width: 100%; height: auto; margin: 1em auto }
+.note-image { position: relative; width: fit-content; max-width: 100%; margin: 1em auto }
+.note-image img { display: block; max-width: 100%; height: auto }
+.note-image.ProseMirror-selectednode { outline: 2px solid var(--muted); outline-offset: 2px }
 .tiptap h2 { font-size: 1.17em; margin: 1em 0 }
 .tiptap h3 { font-size: 1em; margin: 1.33em 0 }
 .tiptap > :first-child { margin-top: 0 }
@@ -213,7 +215,7 @@ summary:has(> br:only-child)::before { content: "Toggle title"; color: #8e8e8e; 
 .math-source { font: .9em/1.5 ui-monospace, monospace; background: var(--panel); border-radius: 4px }
 .math-source-block { background: var(--panel); border-radius: 6px; padding: 10px 12px }
 .math-source-block:has(.math-delete) { position: relative; padding-right: 44px }
-.math-delete {
+.math-delete, .image-delete {
   display: inline-flex;
   vertical-align: middle;
   width: 28px;
@@ -224,17 +226,28 @@ summary:has(> br:only-child)::before { content: "Toggle title"; color: #8e8e8e; 
   background: var(--panel);
   user-select: none;
 }
-.math-delete svg { width: 16px; height: 16px }
-.math-source-block .math-delete {
+.math-delete svg, .image-delete svg { width: 16px; height: 16px }
+.math-source-block .math-delete, .image-delete {
   position: absolute;
   top: 4px;
   right: 4px;
   width: 34px;
   height: 34px;
 }
-.math-delete:hover, .math-delete:focus-visible { color: #ae291e; background: #fcece9 }
+.image-delete {
+  opacity: 0;
+  pointer-events: none;
+  background: white;
+  box-shadow: 0 1px 5px #0002, 0 0 0 1px #0001;
+}
+.note-image:is(:hover, :focus-within, .ProseMirror-selectednode) .image-delete {
+  opacity: 1;
+  pointer-events: auto;
+}
+.tiptap[contenteditable=false] .image-delete { display: none }
+:is(.math-delete, .image-delete):is(:hover, :focus-visible) { color: #ae291e; background: #fcece9 }
 @media (pointer: coarse) {
-  .math-delete, .math-source-block .math-delete { width: 40px; height: 40px }
+  .math-delete, .math-source-block .math-delete, .image-delete { width: 40px; height: 40px }
   .math-source-block:has(.math-delete) { padding-right: 50px; min-height: 48px }
 }
 #draft {

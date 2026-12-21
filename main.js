@@ -2,7 +2,6 @@ import { Editor, InputRule } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
 import { Details, DetailsContent, DetailsSummary } from '@tiptap/extension-details'
 import { Markdown } from '@tiptap/markdown'
-import { Image } from '@tiptap/extension-image'
 import {
   createIcons, createElement, Plus, Search, FileUp,
   ChevronDown, Bold, Italic, Underline, Link2, List, ListOrdered,
@@ -10,6 +9,7 @@ import {
   Pin, PinOff, FileText, Pencil, Pilcrow, Cloud, Globe,
 } from 'lucide'
 import 'katex/dist/katex.min.css'
+import { NoteImage } from './image.js'
 import { formulas, editFormula, mathKey, mathInput, previewDraft, pasteMath, rerenderMath } from './math.js'
 import { createSync } from './sync.js'
 import { setupAccess, NotesError } from './access.js'
@@ -126,7 +126,7 @@ function openNote(note) {
     element: $('#editor'),
     extensions: [
       StarterKit.configure({ heading: { levels: [2, 3] }, link: { openOnClick: false } }),
-      Markdown, Image.configure({ allowBase64: true }),
+      Markdown, NoteImage,
       Proof, DetailsContent, DetailsSummary.extend({ content: 'inline*' }),
       ...formulas((node, pos) => editFormula(editor, node, pos)),
     ],
