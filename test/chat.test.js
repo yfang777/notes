@@ -169,3 +169,11 @@ test('local companion rejects other origins and forwards only plan requests usin
   assert.equal((await call('/chat/ask', { ...withImages, messages: ['x'.repeat(512 * 1024)] })).status, 400)
   assert.equal(calls.length, 3)
 })
+
+test('coding replies keep dollar signs and markup literal inside a fenced block', () => {
+  const code = 'echo "$x$"\n<img src="https://example.net/a">'
+  const blocks = replyBlocks('Use $x$.\n\n```sh\n' + code + '\n```\n\nDone.')
+  assert.equal(blocks[0].content[1].type, 'inlineMath')
+  assert.deepEqual(blocks[1], { type: 'codeBlock', content: [{ type: 'text', text: code }] })
+  assert.equal(blocks[2].content[0].text, 'Done.')
+})

@@ -37,6 +37,24 @@ export function notebook(session, send = fetch) {
       revisions = versions
       return rows
     },
+    async cloudChat(action, data = {}, signal) {
+      if (action !== 'status' && action !== 'ask') throw new Error('Invalid chat request.')
+      const timeout = AbortSignal.timeout(action === 'ask' ? 300000 : 20000)
+      const res = await send(origin + '/chat/' + action, {
+        method: 'POST', credentials: 'omit', cache: 'no-store', redirect: 'error',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session },
+        body: JSON.stringify(data), signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+      })
+      if (!res.ok) {
+        const detail = await res.json().catch(() => ({}))
+        if (res.status === 401 || res.status === 413 || res.status === 403) {
+          throw new Error(res.status === 401 ? 'Unlock Notes again to use chat.'
+            : res.status === 413 ? 'Try a smaller message or screenshot.' : 'Chat access denied.')
+        }
+        throw new Error(typeof detail.error === 'string' ? detail.error : 'Cloud chat is unavailable. Try again.')
+      }
+      return action === 'ask' ? res.body : res.json()
+    },
     async localClaude() {
       if (import.meta.env?.MODE !== 'chat' || location.origin !== 'http://127.0.0.1:5173') throw new Error('Open local Notes.')
       const response = await send('/chat/claude', {

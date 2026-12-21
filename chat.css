@@ -137,3 +137,13 @@
   #chat-form { max-height: 30dvh }
   #chat-question { max-height: 20dvh }
 }
+.chat-answer pre {
+  font: 13px/1.5 ui-monospace, Menlo, monospace;
+  color: #22252b;
+  letter-spacing: normal;
+  white-space: pre;
+  overflow-x: auto;
+  margin: .75em 0;
+  tab-size: 2;
+}
+.chat-answer pre:only-child { margin: 0 }

@@ -80,6 +80,7 @@ function layout(onOpen, onOptions) {
 
 function render(target, blocks) {
   function add(parent, node) {
+    if (node.type === 'codeBlock') return parent.append(el('pre', node.content[0].text))
     if (node.type === 'text') return parent.append(node.text)
     if (node.type === 'hardBreak') return parent.append(el('br'))
     if (node.type === 'paragraph') {
@@ -100,7 +101,7 @@ function render(target, blocks) {
   blocks.forEach(node => add(target, node))
 }
 
-export function setupChat(current, connectClaude) {
+export function setupChat(current, connectClaude, cloudChat) {
   document.body.insertAdjacentHTML('beforeend', template)
   const chat = document.getElementById('chat')
   const scroll = $('scroll'), messages = $('messages'), question = $('question')
@@ -109,6 +110,9 @@ export function setupChat(current, connectClaude) {
   provider.value = localStorage.getItem('notes:chat-provider') === 'chatgpt' ? 'chatgpt' : 'claude'
   let answerText = '', correctionUndo
   let session, noteId, active, timer, waiting, loading, signInWindow
+  function ask(data, signal) {
+    return cloudChat ? cloudChat('ask', data, signal) : request('ask', { ...data, session }, signal)
+  }
   const status = (message = '') => {
     $('status').textContent = message
     $('status').hidden = !message
@@ -138,6 +142,7 @@ export function setupChat(current, connectClaude) {
   }
 
   function options(target) {
+    if (cloudChat && session && !active) cloudChat('status').then(showBudget).catch(() => {})
     $('reply-options').hidden = !target || !answerText
     $('compose-options').hidden = $('session').hidden || !!active
   }
@@ -265,8 +270,8 @@ export function setupChat(current, connectClaude) {
     try {
       if (correct) {
         const count = await correct(async text => {
-          const body = await request('ask', {
-            session, provider: provider.value, model: model.value, action: 'correct', messages: [text],
+          const body = await ask({
+            provider: provider.value, model: model.value, action: 'correct', messages: [text],
           }, controller.signal)
           return readReply(body, () => {})
         }, controller.signal)
@@ -281,8 +286,8 @@ export function setupChat(current, connectClaude) {
         bottom()
         return
       }
-      const body = await request('ask', {
-        session, provider: provider.value, model: model.value, messages: [input],
+      const body = await ask({
+        provider: provider.value, model: model.value, messages: [input],
         ...(urls.length && { images: urls }),
       }, controller.signal)
       const answer = await readReply(body, value => {
@@ -304,7 +309,7 @@ export function setupChat(current, connectClaude) {
     } catch (error) {
       if (controller !== active) return
       status(controller.signal.aborted ? '' : error.message)
-      if (!controller.signal.aborted && provider.value === 'claude' && !correct) $('retry').hidden = false
+      if (!cloudChat && !controller.signal.aborted && provider.value === 'claude' && !correct) $('retry').hidden = false
       messages.replaceChildren()
       question.value = draft
       preview.hidden = !context
@@ -359,15 +364,49 @@ export function setupChat(current, connectClaude) {
     })
     return loading
   }
+  // Cloud chat uses the current Notes session for every request. The browser
+  // receives a catalog and budget only, never a provider key or OAuth grant.
+  function showBudget({ used, limit }) {
+    const remaining = Math.max(0, limit - used) / 1000000
+    $('label').textContent = '$' + remaining.toFixed(2) + ' of $' + limit / 1000000 + ' left this month'
+  }
+  async function connectCloud() {
+    const { models, used, limit } = await cloudChat('status')
+    const lastModel = model.value
+    for (const option of provider.options) {
+      option.disabled = !models.some(item => item.provider === option.value)
+      if (option.value === 'chatgpt') option.text = 'OpenAI'
+    }
+    if (!models.length) {
+      changeSession(undefined)
+      $('session').hidden = $('account').hidden = true
+      $('retry').hidden = false
+      status('Cloud chat needs an API key in Notes sync settings.')
+      return false
+    }
+    if (!models.some(item => item.provider === provider.value)) provider.value = models[0].provider
+    changeSession('cloud')
+    const choices = models.filter(item => item.provider === provider.value)
+    model.replaceChildren(...choices.map(item => new Option(item.name, item.value)))
+    if (choices.some(item => item.value === lastModel)) model.value = lastModel
+    showBudget({ used, limit })
+    $('usage').hidden = $('logout').hidden = true
+    $('account').hidden = $('session').hidden = false
+    status(used < limit ? '' : 'Monthly budget reached. Resets on the first of the month (UTC).')
+    if (!active && document.activeElement === document.body) question.focus()
+    return true
+  }
+
   async function connect() {
     provider.disabled = true
     $('check').disabled = true
     clearTimeout(timer)
     $('retry').hidden = true
     const claude = provider.value === 'claude'
-    $('logout').hidden = claude
+    $('logout').hidden = !!cloudChat || claude
     $('usage').href = claude ? 'https://claude.ai/settings/usage' : 'https://chatgpt.com/settings/usage'
     try {
+      if (cloudChat) return await connectCloud()
       if (claude) {
         status()
         const state = await connectClaude()
@@ -423,6 +462,12 @@ export function setupChat(current, connectClaude) {
       bottom()
       return true
     } catch (error) {
+      if (cloudChat) {
+        if (!session) $('session').hidden = true
+        $('retry').hidden = false
+        status(error.message)
+        return false
+      }
       const signInNeeded = claude && !session && error.code === 'claude_login'
       if (!session) $('session').hidden = true
       $('claude-setup').hidden = !signInNeeded

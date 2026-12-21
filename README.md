@@ -24,9 +24,17 @@ $$f(x) = (x+1)^2
 = x^2 + 2x + 1$$
 ```
 
+## 在线聊天
+
+在 [Notes](https://yfang777.github.io/notes/) 输入原来的笔记密码，点右上角的聊天图标即可使用云端 AI。右键点击聊天框可选择已配置的 Claude 或 OpenAI 模型，查看本月剩余额度。对话只保留一轮。可以粘贴截图、索要 LaTeX 源码、提问代码或输入 `/Correct` 自动校对。代码只以文本形式展示，不会执行。附件和校对范围见下文。
+
+- 笔记密码也能使用付费聊天，请勿分享。锁定笔记会结束当前会话。云端版本无需在各台设备安装软件、登录模型账号或保存 API 密钥。
+- 两家 API 共用每月 10 美元的预算，每月 1 日 UTC 零点重置。按所选模型的标准价格估算。请求前会预留额度，收到用量后结算。若生成中断、未收到用量，预留金额会保留至次月。此限制只针对 Notes，不包含税费、其他平台调用或未来调价。
+- 管理员在 Notes sync 服务的环境设置中将 `ANTHROPIC_API_KEY` 和 `OPENAI_API_KEY` 配置为秘密变量并重新部署。可以只启用一家。尚未配置时，笔记仍可正常使用。API 单独计费，密钥需要有计算输入 token 数和生成回复的权限。
+
 ## 本机聊天框
 
-在项目目录运行 `npm ci` 安装依赖，然后运行 `npm run chat`。打开 [本机 Notes](http://127.0.0.1:5173/)，解锁后点右上角的对话图标，即可在带下划线的输入框里打字。按 Enter 发送，Shift + Enter 换行。回复直接显示在问题下方。按 Esc 收起，生成回复时按 Esc 可停止。右键点击聊天框或按 Shift + F10 打开菜单。聊天框会根据正文右侧的留白调整宽度。窗口宽度不超过 1000 像素时，聊天框放在可滚动的编辑区下方。这个版本与线上 Notes 使用同一个笔记本，编辑会同步。GitHub Pages 和 `npm run dev` 不启用聊天。两个本地命令共用端口 5173，一次只运行一个。
+在项目目录运行 `npm ci` 安装依赖，然后运行 `npm run chat`。打开 [本机 Notes](http://127.0.0.1:5173/)，解锁后点右上角的对话图标，即可在带下划线的输入框里打字。按 Enter 发送，Shift + Enter 换行。回复直接显示在问题下方。按 Esc 收起，生成回复时按 Esc 可停止。右键点击聊天框或按 Shift + F10 打开菜单。聊天框会根据正文右侧的留白调整宽度。窗口宽度不超过 1000 像素时，聊天框放在可滚动的编辑区下方。这个版本与线上 Notes 使用同一个笔记本，编辑会同步。GitHub Pages 使用上面的云端聊天，`npm run dev` 不启用聊天。两个本地命令共用端口 5173，一次只运行一个。
 
 - 默认使用这台 Mac 上的 [Claude Code](https://code.claude.com/docs/en/setup)。如果尚未登录或登录已过期，在终端运行 `claude auth login --claudeai`，用订阅账号完成网页授权，再回到聊天框点「Check connection」。登录凭据由 Claude Code 管理。聊天时禁用文件读写、命令执行和外部工具。用量可在 [Claude 设置](https://claude.ai/settings/usage) 查看。
 - 也可以在右键菜单选择 ChatGPT，点「Continue with ChatGPT」授权。模型和用量取决于账号提供的权限，可在 [ChatGPT 设置](https://chatgpt.com/settings/usage) 查看。ChatGPT 授权凭据保存在本机用户目录 `~/.config/yuan-notes/chatgpt/`，点「Sign out」退出。锁定 Notes 不会注销 Claude Code 或 ChatGPT。两种服务均不会自动改用单独计费的 API 密钥。

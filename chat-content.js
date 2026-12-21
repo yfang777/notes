@@ -18,9 +18,21 @@ export function attachment({ note, editor }, kind) {
   return selected ? body : [note.title, body].filter(Boolean).join('\n\n')
 }
 
-// Parse only math and plain text. Preview and insertion share this tree, so
+// Parse only math, text and literal code. Preview and insertion share this tree, so
 // an answer cannot add HTML, tracking pixels or active links to the editor.
 export function replyBlocks(answer) {
+  const blocks = []
+  let start = 0
+  for (const match of answer.matchAll(/^```[^\n]*\n([\s\S]*?)^```[ \t]*$/gm)) {
+    blocks.push(...proseBlocks(answer.slice(start, match.index)))
+    const text = match[1].replace(/\r?\n$/, '')
+    if (text) blocks.push({ type: 'codeBlock', content: [{ type: 'text', text }] })
+    start = match.index + match[0].length
+  }
+  return blocks.concat(proseBlocks(answer.slice(start)))
+}
+
+function proseBlocks(answer) {
   const blocks = []
   let line = []
   const flush = () => {

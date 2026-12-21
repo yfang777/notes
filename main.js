@@ -410,7 +410,8 @@ async function connect(client) {
 $('#gate').hidden = false
 setupAccess(connect)
 
-if (import.meta.env.MODE === 'chat' && location.origin === 'http://127.0.0.1:5173') {
+const localChat = import.meta.env.MODE === 'chat' && location.origin === 'http://127.0.0.1:5173'
+if (localChat || import.meta.env.MODE === 'production') {
   import('./chat.js').then(({ setupChat }) => {
     chat = setupChat(() => ({
       note: current, editor,
@@ -418,6 +419,6 @@ if (import.meta.env.MODE === 'chat' && location.origin === 'http://127.0.0.1:517
         title.value = value
         title.dispatchEvent(new Event('input'))
       },
-    }), () => remote.localClaude())
+    }), () => remote.localClaude(), localChat ? null : (...args) => remote.cloudChat(...args))
   })
 }
