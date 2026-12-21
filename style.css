@@ -6,6 +6,7 @@
   --pale: #e9e9e9;
   --line: #e5e5e5;
   --panel: #f6f6f6;
+  --note-width: calc(100vw * 8 / 15);
   font: 14px var(--font);
   accent-color: var(--accent);
   color: var(--ink);
@@ -161,7 +162,7 @@ dialog h2 { margin: 0; font-size: 17px }
 
 #scroll { overflow: auto; flex: 1; background: white }
 article {
-  width: calc(100vw * 8 / 15);
+  width: var(--note-width);
   max-width: calc(100% - 40px);
   margin: 0 auto;
   padding: 40px 0 25vh;

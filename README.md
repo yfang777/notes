@@ -24,6 +24,21 @@ $$f(x) = (x+1)^2
 = x^2 + 2x + 1$$
 ```
 
+## 本机聊天框
+
+在项目目录运行 `npm ci` 安装依赖，然后运行 `npm run chat`。打开 [本机 Notes](http://127.0.0.1:5173/)，解锁后点右上角的对话图标，即可在Frost 输入框里打字。按 Enter 发送，Shift + Enter 换行。回复直接显示在问题下方。按 Esc 收起，生成回复时按 Esc 可停止。右键点击聊天框或按 Shift + F10 打开菜单。聊天框会根据正文右侧的留白调整宽度。窗口宽度不超过 1000 像素时，聊天框放在可滚动的编辑区下方。这个版本与线上 Notes 使用同一个笔记本，编辑会同步。GitHub Pages 和 `npm run dev` 不启用聊天。两个本地命令共用端口 5173，一次只运行一个。
+
+- 默认使用这台 Mac 上的 [Claude Code](https://code.claude.com/docs/en/setup)。如果尚未登录或登录已过期，在终端运行 `claude auth login --claudeai`，用订阅账号完成网页授权，再回到聊天框点「Check connection」。登录凭据由 Claude Code 管理。聊天时禁用文件读写、命令执行和外部工具。用量可在 [Claude 设置](https://claude.ai/settings/usage) 查看。
+- 也可以在右键菜单选择 ChatGPT，点「Continue with ChatGPT」授权。模型和用量取决于账号提供的权限，可在 [ChatGPT 设置](https://chatgpt.com/settings/usage) 查看。ChatGPT 授权凭据保存在本机用户目录 `~/.config/yuan-notes/chatgpt/`，点「Sign out」退出。锁定 Notes 不会注销 Claude Code 或 ChatGPT。两种服务均不会自动改用单独计费的 API 密钥。
+- 在输入框粘贴截图（⌘V）、拖入图片，或右键选择「Attach images」。每条消息最多附 4 张 PNG、JPEG 或 WebP，每张原图上限 20 MB。发送前可以点缩略图预览，再点「Remove image」移除。文字为空时按退格键也能移除最后一张图片。图片会在浏览器中缩放和重新编码，只在按回车后随本条消息发出。只发图片时，默认请模型解释图片。
+- 只保留最新一轮问答。发送新问题时，上一轮会被替换，历史问答不会发给模型。在右键菜单用「Selection」或「Current note」预览这次要附加的文字和公式。整篇笔记包含标题和折叠段落，不包含笔记中的图片。附件只随本次问题发出。切换笔记、切换服务或刷新页面后会清空问答。右键点击回复可选择「Copy reply」复制或「Insert at end」插入笔记，插入后可撤销。
+
+### 自动校对
+
+在聊天框里单独输入 `/Correct` 并按 Enter。Notes 会将当前笔记的标题、正文（包含折叠内容）和公式交给所选模型检查语法和 LaTeX，校对后直接修改笔记并同步。代码、图片、链接地址和其他笔记不会作为校对内容发送。要只校对选中的文字，请先在右键菜单中选择「Selection」。
+
+校对期间按 Esc 可取消。如果笔记有改动，或返回的修改无法匹配原文、公式无法编译，Notes 会放弃整次修改。完成后可以按 ⌘Z 一次撤销。请检查公式含义，能通过 KaTeX 编译的公式也可能有数学错误。
+
 ## 数据和备份
 
 编辑器由 GitHub Pages 托管。Notes sync 服务在服务器上检查密码，并把当前笔记和历史版本保存到 Cloudflare R2。编辑器只获得笔记会话，无法借此访问 GitHub 账号。单次保存请求上限为 4 MiB。

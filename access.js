@@ -29,14 +29,32 @@ async function request(route, body, session, send = fetch) {
 }
 
 export function notebook(session, send = fetch) {
+  let revisions
   return {
     account: 'shared:v1',
     async read(versions) {
       const { rows } = await request('/changes', { known: Object.fromEntries(versions) }, session, send)
+      revisions = versions
       return rows
     },
+    async localClaude() {
+      if (import.meta.env?.MODE !== 'chat' || location.origin !== 'http://127.0.0.1:5173') throw new Error('Open local Notes.')
+      const response = await send('/chat/claude', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session },
+        body: JSON.stringify({ known: Object.fromEntries(revisions) }), redirect: 'error',
+        signal: AbortSignal.timeout(30000),
+      })
+      const state = await response.json()
+      if (!response.ok) throw Object.assign(new Error(state.error || 'Could not connect to Claude.'), { code: state.code })
+      return state
+    },
     write: ({ id, change, base, body }) => request('/save', { id, change, base, body }, session, send),
-    logout: () => request('/logout', {}, session, send),
+    logout: async () => {
+      if (import.meta.env?.MODE === 'chat') await send('/chat/claude-lock', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(2000),
+      }).catch(() => {})
+      return request('/logout', {}, session, send)
+    },
   }
 }
 
