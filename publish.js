@@ -1,19 +1,24 @@
 import './post.css'
 import postStyle from './post.css?inline'
 import { renderArticle, articlePage } from './article.js'
-import { readBlog, prepareListing, publishPost } from './blog.js'
+import { readBlog, prepareListing } from './blog.js'
+import { prepareConnection } from './connect-blog.js'
 import { GitHubError } from './github.js'
+import { NotesError } from './access.js'
 
 const $ = id => document.getElementById(id)
+const message = (error, fallback) => error instanceof GitHubError || error instanceof NotesError ? error.message : fallback
 
-export function setupPublisher(getNote) {
+export function setupPublisher(getNote, api) {
   const dialog = $('publish-dialog')
   const preview = $('post-preview')
   const settings = $('post-settings')
   const slug = $('post-slug')
   const description = $('post-description')
-  const token = $('post-token')
   const status = $('post-status')
+  const auth = $('post-auth')
+  const connect = $('post-connect')
+  const install = $('post-install')
   const close = $('post-close')
   const reload = $('post-retry')
   const link = $('post-link')
@@ -24,17 +29,24 @@ export function setupPublisher(getNote) {
     const { listing } = session
     const error = listing.validate(slug.value)
     status.textContent = error || (listing.update
-      ? 'This will replace the public article, including all collapsed answers.'
+      ? 'This will update the existing article, including all collapsed answers.'
       : 'The full note will be public, including all collapsed answers.')
-    confirm.disabled = !!error || !token.value.trim()
+    confirm.disabled = !!error
+  }
+
+  function ready() {
+    auth.hidden = connect.hidden = install.hidden = reload.hidden = true
+    confirm.hidden = false
+    validate()
   }
 
   async function openPreview() {
+    session?.connection?.stop()
     const note = getNote()
     session = { note }
     settings.hidden = reload.hidden = link.hidden = confirm.hidden = true
+    auth.hidden = connect.hidden = install.hidden = true
     close.textContent = 'Cancel'
-    token.value = ''
     preview.replaceChildren()
     preview.hidden = true
     if (!dialog.open) dialog.showModal()
@@ -42,7 +54,6 @@ export function setupPublisher(getNote) {
       status.textContent = 'Add a title and some content before publishing.'
       return
     }
-
     try {
       session.body = renderArticle(note)
       preview.innerHTML = session.body
@@ -55,7 +66,7 @@ export function setupPublisher(getNote) {
     }
     status.textContent = 'Checking yfang.info…'
     try {
-      const snapshot = await readBlog()
+      const [snapshot, config] = await Promise.all([readBlog(), api('status')])
       const listing = await prepareListing(snapshot, note)
       if (session?.note !== note) return
       Object.assign(session, { snapshot, listing })
@@ -63,11 +74,35 @@ export function setupPublisher(getNote) {
       slug.readOnly = listing.update
       description.value = listing.description
       confirm.textContent = listing.update ? 'Update post' : 'Publish post'
-      settings.hidden = confirm.hidden = false
+      settings.hidden = false
       validate()
+      if (config.connected) return ready()
+
+      const connection = await prepareConnection(config, api, ready, error => {
+        auth.textContent = message(error, 'Could not connect to GitHub.')
+        connect.hidden = true
+        reload.hidden = false
+        if (error.status === 403 && config.slug) {
+          install.href = 'https://github.com/apps/' + config.slug + '/installations/new'
+          install.hidden = false
+        }
+      })
+      if (session?.note !== note) return
+      session.connection = connection
+      auth.textContent = config.setup
+        ? 'Create the private GitHub App, then select only yfang777/yfang777 during installation.'
+        : 'Sign in as yfang777 to publish to your website.'
+      connect.textContent = config.setup ? 'Set up GitHub' : 'Connect GitHub'
+      auth.hidden = connect.hidden = false
+      connect.onclick = () => {
+        connection.open()
+        auth.textContent = 'Finish in the GitHub tab. Choose only yfang777/yfang777 if prompted.'
+        connect.hidden = true
+        reload.hidden = false
+      }
     } catch (error) {
       if (session?.note !== note) return
-      status.textContent = error instanceof GitHubError ? error.message : 'Could not load the blog. Check your connection.'
+      status.textContent = message(error, 'Could not load the blog. Check your connection.')
       reload.hidden = false
     }
   }
@@ -78,18 +113,17 @@ export function setupPublisher(getNote) {
       status.textContent = 'This note changed. Reload the preview before publishing.'
       reload.hidden = false
       settings.hidden = confirm.hidden = true
-      token.value = ''
       return
     }
-    const credential = token.value.trim()
-    token.value = ''
     reload.hidden = confirm.disabled = true
     close.disabled = settings.disabled = true
     status.textContent = 'Publishing to yfang.info…'
     try {
-      const article = articlePage(note.title, body, postStyle)
-      const index = listing.index(slug.value, description.value)
-      const result = await publishPost(credential, snapshot, slug.value, article, index)
+      const result = await api('publish', {
+        head: snapshot.head, base: snapshot.base, slug: slug.value,
+        article: articlePage(note.title, body, postStyle),
+        index: listing.index(slug.value, description.value),
+      })
       status.textContent = result.unchanged ? 'The published article is already up to date.'
         : 'Saved to GitHub. The article will appear when GitHub Pages finishes deploying.'
       settings.hidden = confirm.hidden = true
@@ -97,16 +131,16 @@ export function setupPublisher(getNote) {
       link.href = 'https://yfang.info/blog/' + slug.value + '.html'
       link.hidden = false
     } catch (error) {
-      status.textContent = error instanceof GitHubError ? error.message
-        : 'Could not confirm publication. Check the blog and reload the preview.'
+      status.textContent = message(error, 'Could not confirm publication. Check the blog and reload the preview.')
       reload.hidden = false
+      confirm.hidden = settings.hidden = true
     } finally {
       close.disabled = settings.disabled = false
     }
   }
 
   $('publish').onclick = reload.onclick = openPreview
-  slug.oninput = token.oninput = validate
+  slug.oninput = validate
   preview.onclick = event => {
     if (event.target.closest('a')) event.preventDefault()
   }
@@ -115,8 +149,9 @@ export function setupPublisher(getNote) {
     if (close.disabled) event.preventDefault()
   }
   dialog.onclose = () => {
+    session?.connection?.stop()
     session = null
-    token.value = description.value = slug.value = ''
+    description.value = slug.value = ''
     preview.replaceChildren()
   }
 }

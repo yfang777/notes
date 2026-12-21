@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://yuan-notes-sync.aromaticvanilla256.chatgpt.site https://api.github.com ws://localhost:5173 ws://127.0.0.1:5173; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; font-src 'self' data:; base-uri 'none'; object-src 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://yuan-notes-sync.aromaticvanilla256.chatgpt.site https://api.github.com ws://localhost:5173 ws://127.0.0.1:5173; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; font-src 'self' data:; base-uri 'none'; object-src 'none'; form-action 'self' https://github.com">
   <title>Notes</title>
   <link rel="icon" type="image/svg+xml" href="./pencil.svg">
   <link rel="stylesheet" href="./style.css">
@@ -100,15 +100,15 @@
     <fieldset id="post-settings" hidden>
       <label class="post-url">yfang.info/blog/<input id="post-slug" aria-label="Article URL name" maxlength="90" spellcheck="false" autocomplete="off">.html</label>
       <input id="post-description" aria-label="Blog description" placeholder="Blog description (optional)">
-      <label for="post-token">Website token · <a target="_blank" rel="noopener noreferrer" href="https://github.com/settings/personal-access-tokens/new?name=Publish+to+Blog&amp;target_name=yfang777&amp;contents=write">Create on GitHub ↗</a></label>
-      <input type="password" id="post-token" placeholder="github_pat_…" autocomplete="off" spellcheck="false">
-      <small>Grant Contents read and write access only to yfang777/yfang777. Notes won’t save this token.</small>
     </fieldset>
+    <p id="post-auth" hidden></p>
     <p id="post-status" role="status"></p>
     <div class="actions">
       <button id="post-close">Cancel</button>
       <button id="post-retry" hidden>Reload preview</button>
       <a id="post-link" target="_blank" rel="noopener noreferrer" hidden>View post ↗</a>
+      <a id="post-install" target="_blank" rel="noopener noreferrer" hidden>Install GitHub App ↗</a>
+      <button id="post-connect" class="primary" hidden>Connect GitHub</button>
       <button id="post-confirm" class="primary" disabled>Publish</button>
     </div>
   </dialog>

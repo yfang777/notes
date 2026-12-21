@@ -1,4 +1,5 @@
 const origin = 'https://yuan-notes-sync.aromaticvanilla256.chatgpt.site'
+const localBlog = import.meta.env?.DEV && !import.meta.env.VITE_REMOTE_PUBLISHER
 const sessionKey = 'notes:session:v1'
 
 export class NotesError extends Error {
@@ -14,7 +15,8 @@ export class NotesError extends Error {
 }
 
 async function request(route, body, session, send = fetch) {
-  const response = await send(origin + route, {
+  const blog = route.startsWith('/blog/')
+  const response = await send((blog && localBlog ? '' : origin) + route, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -24,7 +26,11 @@ async function request(route, body, session, send = fetch) {
     credentials: 'omit', cache: 'no-store', redirect: 'error',
     signal: AbortSignal.timeout(30000),
   })
-  if (!response.ok) throw new NotesError(response.status)
+  if (!response.ok) {
+    const error = new NotesError(response.status)
+    if (blog) error.message = (await response.json().catch(() => ({}))).message || error.message
+    throw error
+  }
   return response.json()
 }
 
@@ -67,10 +73,12 @@ export function notebook(session, send = fetch) {
       return state
     },
     write: ({ id, change, base, body }) => request('/save', { id, change, base, body }, session, send),
+    blog: (action, body = {}) => request('/blog/' + action, body, session, send),
     logout: async () => {
       if (import.meta.env?.MODE === 'chat') await send('/chat/claude-lock', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(2000),
       }).catch(() => {})
+      if (localBlog) await request('/blog/lock', {}, session, send).catch(() => {})
       return request('/logout', {}, session, send)
     },
   }

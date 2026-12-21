@@ -288,7 +288,10 @@ $('#link').onclick = () => {
 }
 
 const dialog = $('#account')
-setupPublisher(() => ({ id: current.id, title: current.title.trim(), doc: editor.getJSON() }))
+setupPublisher(
+  () => ({ id: current.id, title: current.title.trim(), doc: editor.getJSON() }),
+  (action, data) => remote.blog(action, data),
+)
 const info = $('#account-info')
 const warning = $('#save-error')
 const access = $('#access')

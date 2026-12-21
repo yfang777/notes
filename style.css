@@ -154,9 +154,9 @@ dialog h2 { margin: 0; font-size: 17px }
 .post-url { color: var(--muted) }
 #post-slug { field-sizing: content; min-width: 2ch; color: var(--ink); outline: none }
 .post-url:focus-within, #post-settings > input:focus { outline: 1px solid #777 }
-#post-settings small, #post-status { display: block; font-size: 12.5px; line-height: 1.4; color: var(--muted) }
+#post-auth, #post-status { font-size: 12.5px; line-height: 1.4; color: var(--muted) }
 #post-status { color: var(--ink); margin: 14px 0 0 }
-#post-link { align-self: center }
+#post-link, #post-install { align-self: center }
 #post-retry { margin-left: auto }
 #post-preview a { cursor: default }
 

@@ -58,10 +58,18 @@ $$f(x) = (x+1)^2
 
 ## 发布到个人博客
 
-打开「… → Publish to Blog」查看预览。确认后，当前笔记的全文（含折叠内容）和博客目录将一起提交到网站仓库。发布时需要单独授权给 `yfang777/yfang777` 的 fine-grained token，授予 Contents 的 **Read and write** 权限。应用不会保存该令牌。日常同步不会自动修改公开博客。
+打开「… → Publish to Blog」查看预览。第一次点「Set up GitHub」，以 `yfang777` 登录，创建私有 GitHub App，安装时选择「Only select repositories」并只勾选 `yfang777/yfang777`。授权后回到 Notes，确认预览再点「Publish post」或「Update post」。不需要粘贴 GitHub 令牌。
+
+- 授权只对当前 Notes 会话生效。在新电脑、重新登录或授权过期后，可能需要点「Connect GitHub」。服务端检查 GitHub 账号和网站写权限。只知道 Notes 密码的人不能发布文章。
+- 普通编辑只同步笔记。点发布后，当前笔记的全文（含折叠内容）和博客目录才会一起提交到网站仓库。
+- 每篇文章的 `data-post-key` 对应一条笔记，修改标题后仍会更新原文，保留原网址、日期和浏览量。导入的 DDPM 原笔记首次更新会沿用 `blog/ddpm.html`。导入的副本与原笔记独立。
 
 ## 开发和部署
 
 使用 Node.js 22.12+ 或 24。在项目根目录运行 `npm ci`，然后运行 `npm run dev`。开发页和线上网页连接同一个笔记本，编辑会直接同步。
 
 在 `yfang777/notes` 的 Actions → Publish Notes → Run workflow 部署编辑器。工作流运行 `npm test` 和 `npm run build`，只发布 `dist/`。服务端代码由独立的 Notes sync 项目管理。密码和备份密钥只配置于服务端，不能写入静态网页或提交到仓库。
+
+本地开发时，Vite 将 GitHub App 的客户端配置保存在 `~/.config/yuan-notes/github-app.json`，仅当前用户可读。发布授权保存在进程内存中，重启后需要重新连接 GitHub。本地点击确认发布也会修改真实网站。仅查看预览不会写入 GitHub。
+
+上线时先让 Notes sync 服务使用与 `server/publisher.js` 相同的代码，运行服务端构建和测试，再部署编辑器。若本机已完成 GitHub App 注册，用 Sites 的服务端秘密变量 `BLOG_APP` 配置上述 JSON，避免重复注册。也可以在上线后首次使用「Set up GitHub」，此时配置保存在服务端的私有存储中。开发时设置 `VITE_REMOTE_PUBLISHER=1` 可以使用已上线的发布服务。

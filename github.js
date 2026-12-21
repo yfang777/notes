@@ -1,19 +1,27 @@
-export const owner = 77881709 // yfang777
 export class GitHubError extends Error {}
 
-export function githubApi(token, request = fetch) {
+export function githubManifest(state, callback) {
+  const website = 'https://yfang777.github.io/notes/'
+  // Omit hook_attributes entirely. GitHub requires a webhook URL even for an inactive hook.
+  return {
+    name: 'Yuan Notes ' + state.slice(0, 8), url: website, public: false,
+    description: 'Publish posts from Notes to yfang777/yfang777.',
+    redirect_url: callback, setup_url: callback,
+    callback_urls: [website + 'github.html', 'http://127.0.0.1:5173/github.html', 'http://localhost:5173/github.html'],
+    default_permissions: { contents: 'write' }, default_events: [],
+  }
+}
+
+export function githubApi(request = fetch) {
   let retryAt = 0
-  return async function api(path, payload, method = payload ? 'PUT' : 'GET') {
+  return async function api(path) {
     if (Date.now() < retryAt) throw new GitHubError('GitHub rate limit reached. Try again later.')
     const result = await request('https://api.github.com' + path, {
-      method,
+      method: 'GET',
       headers: {
         Accept: 'application/vnd.github+json',
-        ...(token && { Authorization: 'Bearer ' + token }),
         'X-GitHub-Api-Version': '2026-03-10',
-        ...(payload && { 'Content-Type': 'application/json' }),
       },
-      body: payload && JSON.stringify(payload),
       redirect: 'error', cache: 'no-store', credentials: 'omit',
       signal: AbortSignal.timeout(30000),
     })
@@ -25,11 +33,6 @@ export function githubApi(token, request = fetch) {
         Number(headers.get('x-ratelimit-reset')) * 1000)
       throw new GitHubError('GitHub rate limit reached. Try again later.')
     }
-    const message = {
-      401: 'Token invalid or expired. Connect with a new token.',
-      403: 'Access denied. Check Contents read and write permissions.',
-      404: 'Cannot access the repository or file. Check the token permissions.',
-    }[status] || 'GitHub could not complete the request. Try again.'
-    throw Object.assign(new GitHubError(message), { status })
+    throw new GitHubError('Could not load the public blog. Try again.')
   }
 }
